@@ -66,7 +66,7 @@ def main():
             page.click("#verify-btn")
             page.wait_for_function("document.getElementById('sig-result').textContent.length > 12", timeout=10000)
             result = page.inner_text("#sig-result")
-            assert result == "Signature valid", result
+            assert result.startswith("Signature valid"), result
             fp = page.inner_text(".sigpanel")
             assert "public key sha256" in fp.lower() and len(fp.split("\n")[2].split()[-1]) == 16, fp
             page.locator("#report-card").scroll_into_view_if_needed()

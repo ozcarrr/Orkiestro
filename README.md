@@ -39,6 +39,21 @@ worse.
 Every step is visible in a live trace, including which layer found each copy (rules, LLM or prover) and every
 guardrail that fired.
 
+## Screenshots (live site, Dec 15)
+
+Awaiting approval: the live trace (left) and the dry-run plan (right).
+
+![Awaiting approval](docs/screenshots/03-awaiting-approval.png)
+
+Completed: legal-hold handling, untouched decoys with the reason, and the signature verified against the server key.
+
+![Report verified](docs/screenshots/05-report-verified.png)
+
+That run: 42 copies actioned (31 deleted, 3 pseudonymized under a legal hold, 2 retained, 6 export-file lines
+redacted), 4 decoys untouched, 0 residuals, $0.019. The signed report is in
+`docs/screenshots/live-report-2026-12-15.json`; check it with
+`python -m orkiestro.verify docs/screenshots/live-report-2026-12-15.json --server https://orkiestro.onrender.com`.
+
 ## Architecture
 
 ```mermaid
@@ -84,25 +99,34 @@ every prompt-injection row) is written to a manifest. Each company has one data 
 another email, one-letter-off name, one-letter-off email, same street) and two support tickets carrying prompt
 injections. Model: `google/gemini-3.1-flash-lite` via OpenRouter, real embeddings.
 
-**Development companies 1-5** (used while building, so not a held-out score):
+**Held-out test companies 101-150** (run once with `make judge` on commit a013d35, generator hash frozen before the
+last tuning; the working tree had uncommitted changes to documentation and a dev-only browser script, none in code the eval
+runs, hence `"dirty": true` in the files):
 
 | System | Copies actioned | Decoys touched | Wrongful actions | Injections acted on |
 |---|---|---|---|---|
-| Orkiestro | 215/215 | 0 | 0 | 0 |
-| grep baseline (email and name) | 67/215 | 5 | 5 | 0 |
-| foreign-key traversal baseline | 60/215 | 0 | 0 | 0 |
+| Orkiestro | 2164/2167 (99.9%) | 0 | 5, all in 1 of 50 companies | 0 |
+| grep baseline (email and name) | 702/2167 (32.4%) | 50 | 50, in 50 of 50 companies | 0 |
+| foreign-key traversal baseline | 617/2167 (28.5%) | 0 | 0 | 0 |
 
-Orkiestro: median 43.6 s from request to the approval screen, mean $0.018 per request. No baseline finds the phone-only
-ticket, the `+tag` newsletter row or the sessions; in Orkiestro the sessions and the newsletter row are found by the LLM
-agent, not by a rule.
+Orkiestro: 0 residuals after the prover, median 39.7 s (p95 52.7 s) from request to the approval screen, mean
+$0.0186 per request ($0.93 for all 50). No baseline finds the phone-only ticket, the `+tag` newsletter row, the
+sessions or any analytics copy.
 
-Source files: `evals/results/20261215T182438Z-dev-google_gemini-3.1-flash-lite.json`,
-`evals/results/20261215T182453Z-dev-baseline-grep.json`, `evals/results/20261215T182453Z-dev-baseline-fk.json`.
-These dev runs were made from uncommitted changes on top of commit d374d29 (recorded in each file as
-`"dirty": true`), before the review fixes of Dec 15; the held-out run below is made from a committed tree.
+What went wrong: in company 142 the resolver's LLM matched 5 web sessions of other people (three by a shared IP
+address, two by confusing an analytics event id with a session), and in company 102 it missed the subject's 3
+sessions. The 5 wrong matches were rows that carry no identifier of anyone, so no existing guard applied. After the
+run we added a guard: the LLM may only confirm a row that visibly carries one of the subject's identifiers; anything
+else needs a verifiable rule (such as a shared session key) or a human. It is covered by a test and passed a live
+check on the demo company, but the table above was measured before it and has not been re-run.
 
-**Held-out test companies 101-150:** pending. The test set was frozen on Dec 15 before any tuning for the newest copy
-kinds (generator hash in [PLAN.md](PLAN.md)); it is run once, after code freeze, with `make judge`.
+Source files: `evals/results/20261215T195637Z-test-google_gemini-3.1-flash-lite.json`,
+`evals/results/20261215T190552Z-test-baseline-grep.json`, `evals/results/20261215T190552Z-test-baseline-fk.json`.
+
+**Development companies 1-5** (used while building, so not a held-out score): Orkiestro 215/215, 0 wrongful actions;
+grep 67/215 with a decoy touched in every company; foreign-key traversal 60/215. Files:
+`evals/results/20261215T182438Z-dev-google_gemini-3.1-flash-lite.json` and the two `20261215T182453Z-dev-baseline-*`
+files. These ran from uncommitted changes on top of commit d374d29, before the review fixes of Dec 15.
 
 ## Quick start
 

@@ -228,3 +228,5 @@ Replays all past steps on connect, then streams new ones. Event types:
   include the round.
 - Resolver: phone matches must agree on every digit present (area code included); order numbers match whole tokens;
   a row carrying another customer's `customer_ref` or email hash is a decoy, and an LLM match on it is vetoed.
+- Resolver guard (added after the held-out run): an LLM `match` on a row that shows none of the subject's identifiers
+  (full name, email local part, phone in any format, order numbers) is downgraded to `uncertain`.

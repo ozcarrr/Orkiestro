@@ -262,3 +262,22 @@ def test_demo_isolation_one_run_at_a_time(sandbox, make_run, monkeypatch):
     with db.pool().connection() as conn:
         conn.execute("DELETE FROM orkiestro.jobs WHERE run_id = %s", (r.json()["run_id"],))
     assert r.status_code == 201 and resets == [True]
+
+
+def test_llm_cannot_match_row_without_subject_identifier(sandbox, make_run):
+    """Test-split seed 142: the LLM matched other people's sessions (shared IP, wrong id). Such rows need a rule."""
+    from orkiestro import db
+    with db.pool().connection() as c:
+        c.execute("INSERT INTO sandbox.web_sessions (id, session_key, ip_address, user_agent, started_at) VALUES "
+                  "(5, 's_other', '192.0.2.10', 'Mozilla/5.0', now())")
+        c.execute("INSERT INTO sandbox.support_tickets (id, customer_email, subject, body, created_at) VALUES "
+                  "(8, NULL, 'Callback', 'Please call me on 555-0100 about my account.', now())")
+    _, run = make_run()
+    llm = FakeLLM(run, discovery_calls=[
+        ("record_hit", {"locator": "pg:sandbox.web_sessions:5", "matched_value": "192.0.2.10", "how_found": "same IP"}),
+        ("record_hit", {"locator": "pg:sandbox.support_tickets:8", "matched_value": "555-0100", "how_found": "phone"})])
+    llm.verdict_override = {"web_sessions:5": "match", "support_tickets:8": "match"}
+    worker.drain(llm)
+    v = dict(q("select locator, verdict from orkiestro.hits where run_id=%s", run))
+    assert v["pg:sandbox.web_sessions:5"] == "uncertain"
+    assert v["pg:sandbox.support_tickets:8"] == "match"          # shows the subject's phone: the LLM may confirm it

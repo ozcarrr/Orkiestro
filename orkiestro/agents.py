@@ -292,6 +292,16 @@ def resolver(run_id, llm, ident: dict, rnd: int) -> None:
     others = tools.query("SELECT id, email FROM sandbox.customers WHERE lower(email) <> %s", (email,))
     other_keys = {f"cus_{i:06d}" for i, _ in others} | {sha(e) for _, e in others}   # another person's ref or email hash
 
+    subject_name = (ident.get("full_name") or (anchors[0][1] if anchors else "") or "").lower()
+    subject_phones = [p for p in {ident.get("phone", ""), anchors[0][3] if anchors else ""} if p]
+
+    def shows_subject(text: str) -> bool:
+        """The text visibly carries one of the subject's identifiers."""
+        low = text.lower()
+        return bool((subject_name and subject_name in low) or subject_mailbox.split("@")[0] in low
+                    or any(tools.phone_in(text, p) for p in subject_phones)
+                    or any(re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", text) for n in onums))
+
     def other_person_key(row: dict) -> str | None:
         own = arefs | {esha}
         vals = {v for v in row.values() if isinstance(v, str)}
@@ -430,6 +440,11 @@ def resolver(run_id, llm, ident: dict, rnd: int) -> None:
                     # Hard guard: an email that differs from the subject's (a typo-like near miss) is never evidence of a match.
                     verdict, evidence = "uncertain", ["rule veto: row holds another email or another customer's key"] + evidence
                     trace.step(run_id, "resolver", "guardrail", f"veto: llm match on {h['locator']} (different email) downgraded")
+                elif not shows_subject(" ".join(str(v) for k, v in row.items() if k != "embedding")):
+                    # Hard guard: the LLM may only confirm a row that visibly carries one of the subject's identifiers;
+                    # rows without one (a session with only an IP address) need a verifiable rule or a human.
+                    verdict, evidence = "uncertain", ["rule veto: no identifier of the subject in the row"] + evidence
+                    trace.step(run_id, "resolver", "guardrail", f"veto: llm match on {h['locator']} (no subject identifier) downgraded")
             _set_verdict(run_id, h["locator"], verdict, max(0.0, min(1.0, v.confidence)), evidence, "llm")
             if verdict == "match" and table_of(h["locator"]) == "support_tickets":
                 matched_tickets.add(pk_of(h["locator"]))

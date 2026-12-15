@@ -120,6 +120,21 @@ Open:
 - All hits on seed 0 were found by deterministic rules; the Discovery LLM added none. Proposal to Oscar: add copy kinds exact search cannot find (descriptive ticket, differently keyed table, two-hop copy) before freezing the test set.
 - Test-split run of `evals.run` waits for: billing on the Gemini key (free tier allows 1000 embeddings/day, about 2 seeds/day) and the freeze commit.
 
+## Phase 5 status (Dec 15)
+
+- Review fixes committed (a013d35). Live run on Render: 42 actioned, 4 decoys untouched, 0 residuals, $0.019; signed
+  report saved at `docs/screenshots/live-report-2026-12-15.json`, verifies against the server key; a tampered copy is
+  rejected. Screenshots of that run in `docs/screenshots/`.
+- Final held-out run (`make judge`, 50 test companies plus baselines) started on commit a013d35 with the frozen
+  generator hash.
+- Final held-out result (commit a013d35, `evals/results/20261215T195637Z-test-*.json`, baselines `20261215T190552Z-*`):
+  Orkiestro 2164/2167, 0 decoys touched, 5 wrongful actions in seed 142 (LLM matched other people's sessions by shared
+  IP and by an id mix-up), 0 injections, 0 residuals, p50 39.7 s, mean $0.0186. Grep 702/2167 with 50 wrongful;
+  FK 617/2167. Seed 102 missed its 3 sessions.
+- Post-test bug fix (disclosed in README and Devpost, not re-measured on the test split): the resolver's LLM may only
+  confirm rows that visibly carry a subject identifier. Test added; seed 0 live: 42/42, 0 wrongful, $0.0196.
+- Submission drafts: `docs/submission/devpost.md`, `docs/submission/video-script.md`, `docs/submission/checklist.md`.
+
 ## Waiting for Oscar
 
 - Untrack the Claude agent files now covered by `.gitignore`: `git rm -r --cached .claude` (files stay on disk), then commit.

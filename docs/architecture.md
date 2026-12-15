@@ -64,7 +64,9 @@ flowchart LR
 - Writes go through one `SECURITY DEFINER` function, `orkiestro.apply_plan_item(item_id)`. It refuses unless the item belongs to a plan with an approval row whose stored SHA-256 plan hash matches the plan as it is now. A plan edited after approval cannot run. `ork_executor` has no direct table privileges.
 - Dry run is the default state of every plan.
 - One run per data subject at a time (Postgres advisory lock on the hashed identifier).
-- The resolver's LLM cannot overrule two code guards: a customer record with another email is never auto-matched,
+- The resolver's LLM cannot overrule three code guards. A row that shows none of the subject's identifiers (for
+  example a web session holding only an IP address) can be matched only by a rule; added after the held-out run,
+  where the LLM matched other people's sessions in one of 50 companies. The other two: a customer record with another email is never auto-matched,
   and a row holding only emails other than the subject's is never matched. Both downgrade to `uncertain`, which a
   human sees in the plan, and both are logged as `guardrail` trace steps. Both were added after they caught real
   mistakes in development runs.
