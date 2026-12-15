@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Orkiestro - requests{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>New deletion request</h2>
+  <form id="new-form" class="row">
+    <label>Email (required)<input name="email" type="email" required value="jane.doe@example.com"></label>
+    <label>Full name<input name="full_name" value="Jane Doe"></label>
+    <label>Phone<input name="phone" value="+1 555 0100"></label>
+    <label>Regime<select name="regime"><option>GDPR</option><option>CCPA</option></select></label>
+    <button type="submit" class="primary">Start request</button>
+  </form>
+  <div id="form-error" class="err-text"></div>
+</section>
+<section class="card">
+  <div class="row spread"><h2>Requests</h2><span><span id="reset-msg" class="muted"></span> <button id="reset-btn">Reset demo data</button></span></div>
+  <table class="grid" id="req-table">
+    <thead><tr><th>Subject</th><th>Regime</th><th>Received</th><th>Due</th><th>Status</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+{% endblock %}
+{% block script %}<script>Orkiestro.initIndex();</script>{% endblock %}

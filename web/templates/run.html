@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Orkiestro - run{% endblock %}
+{% block content %}
+<div id="app" data-run-id="{{ run_id }}">
+  <header class="card run-head">
+    <div><div class="label">Subject</div><div id="h-subject" class="big"></div></div>
+    <div><div class="label">Regime</div><div id="h-regime" class="big"></div></div>
+    <div><div class="label">Due</div><div id="h-due" class="big"></div></div>
+    <div><div class="label">Status</div><span id="h-status" class="pill"></span></div>
+  </header>
+  <div id="pipeline" class="pipeline"></div>
+  <div id="totals" class="totals"></div>
+  <div id="error-box" class="banner bad" hidden></div>
+  <div class="cols">
+    <section class="card trace-col">
+      <h2>Agent trace</h2>
+      <div id="trace" class="trace"></div>
+    </section>
+    <div class="side-col">
+      <section class="card" id="plan-card" hidden><h2>Deletion plan</h2><div id="plan"></div></section>
+      <section class="card" id="report-card" hidden><h2>Report</h2><div id="report"></div></section>
+      <section class="card"><h2>Hits</h2><div id="hits"></div></section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block script %}<script>Orkiestro.initRun(document.getElementById("app").dataset.runId);</script>{% endblock %}

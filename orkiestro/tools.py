@@ -1,0 +1,141 @@
+"""Discovery tools. Every query runs as ork_reader (read-only role, 5 s timeout)."""
+import re
+
+import psycopg
+import psycopg.rows
+from psycopg import sql
+
+from . import db
+
+ROW_CAP = 200
+TEXT_TYPES = ("text", "character varying")
+
+
+def _reader():
+    return db.pool("reader").connection()
+
+
+def _like(value: str) -> str:
+    return "%" + value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def tables() -> dict[str, list[tuple[str, str]]]:
+    with _reader() as c:
+        rows = c.execute("""SELECT table_name, column_name, data_type FROM information_schema.columns
+                            WHERE table_schema = 'sandbox' ORDER BY table_name, ordinal_position""").fetchall()
+    out: dict[str, list] = {}
+    for t, col, typ in rows:
+        out.setdefault(t, []).append((col, typ))
+    return out
+
+
+def list_tables() -> dict:
+    return {"tables": {t: [c for c, _ in cols] for t, cols in tables().items()}}
+
+
+def describe_table(table: str) -> dict:
+    table = table.removeprefix("sandbox.")
+    cols = tables().get(table)
+    if cols is None:
+        return {"error": f"unknown table {table}"}
+    with _reader() as c:
+        fks = c.execute("""SELECT a.attname, cf.relname FROM pg_constraint k
+              JOIN pg_class ct ON ct.oid = k.conrelid JOIN pg_namespace n ON n.oid = ct.relnamespace
+              JOIN pg_class cf ON cf.oid = k.confrelid
+              JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+              WHERE k.contype = 'f' AND n.nspname = 'sandbox' AND ct.relname = %s""", (table,)).fetchall()
+        n = c.execute(sql.SQL("SELECT count(*) FROM sandbox.{}").format(sql.Identifier(table))).fetchone()[0]
+    return {"table": table, "columns": [{"name": c, "type": t} for c, t in cols],
+            "foreign_keys": [{"column": a, "references": r} for a, r in fks], "row_count": n}
+
+
+def run_select(query: str) -> dict:
+    q = query.strip().rstrip(";").strip()
+    if not re.match(r"(?is)^(select|with)\b", q) or ";" in q:
+        return {"error": "only a single SELECT or WITH statement is allowed"}
+    try:
+        with _reader() as c:
+            c.read_only = True
+            with c.cursor() as cur:
+                cur.execute(q, prepare=True)  # extended protocol: multiple statements are impossible
+                cols = [d.name for d in cur.description or []]
+                rows = cur.fetchmany(ROW_CAP + 1)
+            c.rollback()
+    except psycopg.Error as e:
+        return {"error": str(e).splitlines()[0]}
+    trunc = len(rows) > ROW_CAP
+    return {"columns": cols, "rows": [[_cell(v) for v in r] for r in rows[:ROW_CAP]], "truncated": trunc}
+
+
+def _cell(v):
+    if v is None or isinstance(v, (int, float, bool, str)):
+        return v
+    return str(v)[:300]
+
+
+def sweep_identifier(value: str) -> dict:
+    """Case-insensitive substring search of value in every text column of every sandbox table."""
+    value = (value or "").strip()
+    if len(value) < 3:
+        return {"error": "value too short", "matches": []}
+    matches = []
+    with _reader() as c:
+        c.read_only = True
+        for t, cols in tables().items():
+            if not any(col == "id" for col, _ in cols):
+                continue
+            for col, typ in cols:
+                if typ not in TEXT_TYPES:
+                    continue
+                q = sql.SQL("SELECT id, left({col}, 160) FROM sandbox.{t} WHERE {col} ILIKE %s LIMIT 100").format(
+                    col=sql.Identifier(col), t=sql.Identifier(t))
+                for pk, snip in c.execute(q, (_like(value),)).fetchall():
+                    matches.append({"locator": f"pg:sandbox.{t}:{pk}", "column": col, "snippet": snip})
+        c.rollback()
+    return {"count": len(matches), "matches": matches}
+
+
+def vector_search(embedding: list[float], k: int = 5) -> dict:
+    vec = "[" + ",".join(f"{x:.6f}" for x in embedding) + "]"
+    with _reader() as c:
+        c.read_only = True
+        rows = c.execute(
+            """SELECT id, source_ticket_id, left(content, 200), 1 - (embedding <=> %s::vector) AS sim
+               FROM sandbox.doc_chunks ORDER BY embedding <=> %s::vector LIMIT %s""", (vec, vec, max(1, min(k, 20)))).fetchall()
+        c.rollback()
+    return {"results": [{"locator": f"pg:sandbox.doc_chunks:{i}", "source_ticket_id": s, "content": t,
+                         "similarity": round(float(sim), 4)} for i, s, t, sim in rows]}
+
+
+def query(q: str, params=()) -> list[tuple]:
+    """Deterministic read helper for the rule-based stages (still ork_reader, read-only)."""
+    with _reader() as c:
+        c.read_only = True
+        rows = c.execute(q, params).fetchall()
+        c.rollback()
+    return rows
+
+
+def fetch_row(locator: str) -> dict | None:
+    m = re.fullmatch(r"pg:sandbox\.([a-z_]+):(\d+)", locator)
+    if not m or m.group(1) not in tables():
+        return None
+    with _reader() as c:
+        c.row_factory = psycopg.rows.dict_row
+        cols = [col for col, typ in tables()[m.group(1)] if typ != "USER-DEFINED"]
+        r = c.execute(sql.SQL("SELECT {} FROM sandbox.{} WHERE id = %s").format(
+            sql.SQL(", ").join(map(sql.Identifier, cols)), sql.Identifier(m.group(1))), (int(m.group(2)),)).fetchone()
+    return r
+
+
+def decls() -> list[dict]:
+    s = lambda **p: {"type": "OBJECT", "properties": {k: {"type": v} for k, v in p.items()}, "required": list(p)}  # noqa: E731
+    return [
+        {"name": "list_tables", "description": "List sandbox tables and column names.", "parameters": {"type": "OBJECT", "properties": {}}},
+        {"name": "describe_table", "description": "Columns, types, foreign keys and row count of a sandbox table.", "parameters": s(table="STRING")},
+        {"name": "run_select", "description": "Run one read-only SELECT/WITH statement on schema sandbox (5 s timeout, max 200 rows).", "parameters": s(sql="STRING")},
+        {"name": "sweep_identifier", "description": "Case-insensitive search for a value in every text column of every sandbox table.", "parameters": s(value="STRING")},
+        {"name": "vector_search", "description": "Semantic search over doc_chunks; returns the top k chunks with cosine similarity.", "parameters": s(query="STRING", k="INTEGER")},
+        {"name": "record_hit", "description": "Record a row that holds the data subject's data. Locator format pg:sandbox.<table>:<id>.",
+         "parameters": s(locator="STRING", matched_value="STRING", how_found="STRING")},
+    ]

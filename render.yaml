@@ -1,0 +1,28 @@
+# Render Blueprint, free tier. Free Postgres expires 30 days after creation:
+# create it no earlier than Dec 18, 2026 so it outlives judging (Jan 1-8, 2027).
+services:
+  - type: web
+    name: orkiestro
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: orkiestro-db
+          property: connectionString
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ORK_READER_PASSWORD
+        generateValue: true
+      - key: ORK_EXECUTOR_PASSWORD
+        generateValue: true
+      - key: ORK_MODEL
+        value: gemini-3.1-flash-lite
+      - key: ORK_DEMO_MODE
+        value: "1"
+
+databases:
+  - name: orkiestro-db
+    plan: free
+    postgresMajorVersion: "17"
