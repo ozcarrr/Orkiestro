@@ -236,7 +236,7 @@ async def create_request(request: Request):
     rid = str(uuid.uuid4())
     run = RUNS[rid] = Run(rid, ids, body["regime"])
     run.start()
-    return {"request_id": "req-" + rid[:8], "run_id": rid}
+    return {"request_id": "req-" + rid[:8], "run_id": rid, "token": "mock-token"}
 
 
 @app.get("/api/requests")

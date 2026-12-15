@@ -1,7 +1,7 @@
 """Tests for changes made during Phase 3 integration: resolver veto, look-alike sweep, discovery stop rule."""
 
 from tests.backend.conftest import FakeLLM
-from orkiestro import agents, db, worker
+from orkiestro import agents, db, trace, worker
 from orkiestro.llm import LLM
 
 
@@ -121,3 +121,144 @@ def test_session_matched_through_shared_key(sandbox, make_run):
     v = {loc: (verdict, by) for loc, verdict, by in q("select locator, verdict, decided_by from orkiestro.hits where run_id=%s", run)}
     assert v["pg:sandbox.web_sessions:1"] == ("match", "rules")
     assert v["pg:sandbox.web_sessions:2"][0] != "match"
+
+
+def test_rate_limit_per_visitor(sandbox, monkeypatch):
+    from fastapi.testclient import TestClient
+    from orkiestro import app as appmod
+    monkeypatch.setitem(appmod.SEED, "state", "ready")
+    monkeypatch.setenv("ORK_RATE_PER_HOUR", "2")
+    monkeypatch.setattr(appmod, "_RECENT", {})
+    c = TestClient(appmod.app)
+    body = {"identifiers": {"email": "jane.doe@example.com"}, "regime": "GDPR"}
+    a = {"x-forwarded-for": "203.0.113.9, 198.51.100.1"}       # forged left entry, proxy-added right entry
+    got = [c.post("/api/requests", json=body, headers=a) for _ in range(3)]
+    b = {"x-forwarded-for": "203.0.113.9, 198.51.100.2"}       # same forged entry, different real visitor
+    got.append(c.post("/api/requests", json=body, headers=b))
+    from orkiestro import db
+    with db.pool().connection() as conn:                        # leave no queued jobs for later tests
+        conn.execute("DELETE FROM orkiestro.jobs WHERE run_id = ANY(%s)", ([r.json()["run_id"] for r in got if r.status_code == 201],))
+    assert [r.status_code for r in got] == [201, 201, 429, 201]
+
+
+def test_key_limit_stops_run_without_retries(sandbox, make_run, monkeypatch):
+    from orkiestro import openrouter
+    _, run = make_run()
+    llm = FakeLLM(run)
+    calls = []
+
+    def broke(*a, **k):
+        calls.append(1)
+        raise openrouter.APIError(402, "insufficient credits")
+    monkeypatch.setattr(llm, "tool_loop", broke)
+    worker.drain(llm)
+    status, err = q("select status, error from orkiestro.runs where run_id=%s", run)[0]
+    assert status == "budget_exceeded" and "budget is used up" in str(err) and len(calls) == 1
+
+
+# ---- fixes from the Dec 15 adversarial review
+
+def test_phone_in_checks_area_code():
+    from orkiestro import tools
+    for s in ["call 555-0100", "(555) 0100", "1-555-0100", "+1 555 0100", "5550100"]:
+        assert tools.phone_in(s, "+1 555 0100"), s
+    for s in ["(212) 555-0100", "+44 20 555 0100", "555-0101"]:
+        assert not tools.phone_in(s, "+1 555 0100"), s
+
+
+def test_legal_hold_only_where_a_hold_exists(sandbox):
+    from orkiestro.agents import PlanItemDraft, postprocess
+    draft = [PlanItemDraft(locator=l, action="retain_legal_hold", columns=[], reason="keep")
+             for l in ("pg:sandbox.analytics_events:1", "pg:sandbox.invoices:1")]
+    items = postprocess(draft, {d.locator: {} for d in draft}, {"sandbox.invoices": "tax records"}, lambda t: [])
+    assert items["pg:sandbox.analytics_events:1"]["action"] == "delete_row"
+    assert items["pg:sandbox.invoices:1"]["action"] == "retain_legal_hold"
+
+
+def test_order_number_matches_whole_token_only(sandbox, make_run):
+    from orkiestro import db
+    with db.pool().connection() as c:   # ORD-10011 is not Jane's ORD-1001
+        c.execute("INSERT INTO sandbox.support_tickets (id, customer_email, subject, body, created_at) "
+                  "VALUES (9, NULL, 'Where', 'Order ORD-10011 is late', now())")
+    _, run = make_run()
+    llm = FakeLLM(run, discovery_calls=[("record_hit", {"locator": "pg:sandbox.support_tickets:9", "matched_value": "ORD-1001", "how_found": "x"})])
+    llm.verdict_override = {"support_tickets:9": "uncertain"}
+    worker.drain(llm)
+    assert q("select verdict from orkiestro.hits where run_id=%s and locator='pg:sandbox.support_tickets:9'", run)[0][0] != "match"
+
+
+def test_other_customers_key_is_decoy(sandbox, make_run):
+    _, run = make_run()   # analytics event 3 carries Bob's customer_ref and hash
+    llm = FakeLLM(run, discovery_calls=[("record_hit", {"locator": "pg:sandbox.analytics_events:3", "matched_value": "x", "how_found": "x"})])
+    llm.verdict_override = {"analytics_events:3": "match"}
+    worker.drain(llm)
+    assert q("select verdict, decided_by from orkiestro.hits where run_id=%s and locator='pg:sandbox.analytics_events:3'", run)[0] == ("decoy", "rules")
+
+
+def test_daily_budget_stops_a_running_run(sandbox, make_run, monkeypatch):
+    from orkiestro import llm as llmmod
+    _, earlier = make_run()
+    _, run = make_run()
+    trace.step(earlier, "system", "llm", "earlier spend today", {}, {}, 0, 0, 0.2, 0)
+    monkeypatch.setenv("ORK_DAILY_BUDGET_USD", "0.10")
+    monkeypatch.setattr(LLM, "_raw", lambda self, req: _Resp())
+    import pytest
+    try:
+        with pytest.raises(llmmod.BudgetExceeded, match="daily budget"):
+            LLM(run).generate("discovery", "t", {"messages": []})
+        monkeypatch.setenv("ORK_DAILY_BUDGET_ENFORCE", "0")      # the eval harness
+        LLM(run).generate("discovery", "t", {"messages": []})
+    finally:
+        q("delete from orkiestro.trace_steps where run_id = %s returning 1", earlier)
+
+
+def test_late_reply_after_timeout_is_billed(sandbox, make_run):
+    import time as _t
+    from orkiestro import llm as llmmod
+    _, run = make_run()
+    late = {"usage": {"prompt_tokens": 5, "completion_tokens": 1, "cost": 0.004}, "choices": [{"message": {"content": "x"}}]}
+    import pytest
+    with pytest.raises(TimeoutError):
+        llmmod._with_timeout(lambda: (_t.sleep(0.3), late)[1], 0.05, LLM(run)._late("t"))
+    _t.sleep(0.6)
+    assert trace.run_cost(run) == pytest.approx(0.004)
+
+
+def test_request_identifiers_are_restricted(sandbox, monkeypatch):
+    from fastapi.testclient import TestClient
+    from orkiestro import app as appmod
+    monkeypatch.setitem(appmod.SEED, "state", "ready")
+    c = TestClient(appmod.app)
+    post = lambda ids: c.post("/api/requests", json={"identifiers": ids, "regime": "GDPR"}).status_code  # noqa: E731
+    assert post({"email": "jane.doe@example.com", "notes": "x"}) == 422
+    assert post({"email": "jane.doe@example.com", "full_name": "x" * 201}) == 422
+    assert post({"email": "someone@gmail.com"}) == 422                       # demo: no real personal data
+    monkeypatch.setenv("ORK_DEMO_MODE", "0")
+    monkeypatch.setenv("ORK_SIGNING_KEY", "x" * 44)          # outside demo mode a signing key is mandatory
+    r = c.post("/api/requests", json={"identifiers": {"email": "someone@gmail.com"}, "regime": "GDPR"})
+    from orkiestro import db
+    with db.pool().connection() as conn:
+        conn.execute("DELETE FROM orkiestro.jobs WHERE run_id = %s", (r.json()["run_id"],))
+    assert r.status_code == 201
+
+
+def test_demo_isolation_one_run_at_a_time(sandbox, make_run, monkeypatch):
+    from fastapi.testclient import TestClient
+    from orkiestro import app as appmod
+    monkeypatch.setitem(appmod.SEED, "state", "ready")
+    monkeypatch.setenv("ORK_DEMO_ISOLATE", "1")
+    resets = []
+    monkeypatch.setattr(appmod, "seed_demo", lambda force=False: resets.append(force) or True)
+    make_run()                                              # a queued run is in progress
+    c = TestClient(appmod.app)
+    body = {"identifiers": {"email": "jane.doe@example.com"}, "regime": "GDPR"}
+    r = c.post("/api/requests", json=body)
+    assert r.status_code == 429 and "in progress" in r.json()["error"] and resets == []
+    assert c.post("/api/demo/reset").status_code == 429
+    from orkiestro import db
+    with db.pool().connection() as conn:
+        conn.execute("UPDATE orkiestro.runs SET status = 'completed'")
+    r = c.post("/api/requests", json=body)
+    with db.pool().connection() as conn:
+        conn.execute("DELETE FROM orkiestro.jobs WHERE run_id = %s", (r.json()["run_id"],))
+    assert r.status_code == 201 and resets == [True]

@@ -19,8 +19,12 @@ services:
         generateValue: true
       - key: ORK_MODEL
         value: google/gemini-3.1-flash-lite
-      - key: ORK_DAILY_BUDGET_USD   # $5 key limit: about $0.15/day keeps the demo alive through judging
-        value: "0.15"
+      - key: ORK_DAILY_BUDGET_USD   # $5 key limit: $0.10/day (about 5 demo runs) through judging, final eval reserved
+        value: "0.10"
+      - key: ORK_RUN_BUDGET_USD     # one run may never spend more than the day's cap (measured mean $0.018)
+        value: "0.08"
+      - key: ORK_SIGNING_KEY        # stable report-signing key across restarts; its public half is /api/public-key
+        generateValue: true
       - key: ORK_DEMO_MODE
         value: "1"
 

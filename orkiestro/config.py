@@ -48,7 +48,17 @@ def run_budget() -> float:
 
 def daily_budget() -> float:
     """Cap on total LLM spend per UTC day across all runs (protects the public demo and the key's limit)."""
-    return float(env("ORK_DAILY_BUDGET_USD", "0.50"))
+    return float(env("ORK_DAILY_BUDGET_USD", "0.10"))
+
+
+def daily_budget_enforced() -> bool:
+    """The daily cap protects the public demo; the eval harness turns it off for its one-off runs."""
+    return env("ORK_DAILY_BUDGET_ENFORCE", "1") == "1"
+
+
+def rate_per_hour() -> int:
+    """New deletion requests allowed per visitor per hour (0 = no limit)."""
+    return int(env("ORK_RATE_PER_HOUR", "4"))
 
 
 def demo_mode() -> bool:

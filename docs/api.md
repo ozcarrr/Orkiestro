@@ -144,7 +144,8 @@ Replays all past steps on connect, then streams new ones. Event types:
 | `DATABASE_URL` | `postgresql://orkiestro:orkiestro@localhost:5433/orkiestro` | Owner connection (migrations, generator) |
 | `OPENROUTER_API_KEY` | required | OpenRouter key (set a usage limit on it) |
 | `ORK_MODEL` | `google/gemini-3.1-flash-lite` | OpenRouter model id for all LLM roles |
-| `ORK_DAILY_BUDGET_USD` | `0.50` | Total LLM spend per UTC day; new requests get 429 above it |
+| `ORK_DAILY_BUDGET_USD` | `0.10` | Total LLM spend per UTC day; new requests get 429 above it |
+| `ORK_RATE_PER_HOUR` | `4` | New requests per visitor per hour (rightmost `X-Forwarded-For` entry); 429 above it; 0 disables |
 | `ORK_EMBED_MODEL` | `google/gemini-embedding-001` | OpenRouter embedding model, 768 dims |
 | `ORK_RUN_BUDGET_USD` | `0.25` | Per-run cost cap |
 | `ORK_DEMO_MODE` | `1` | Reset endpoint and auto-seed on startup |
@@ -203,3 +204,27 @@ Replays all past steps on connect, then streams new ones. Event types:
   `*_token`) equals that column on a matched row is a match (repeated until nothing changes).
 - Resolver guard: an LLM `match` on a row that holds only emails other than the subject's is downgraded to
   `uncertain` (trace kind `guardrail`).
+
+## 10. Demo hardening (Dec 15)
+
+- `POST /api/requests` returns 429 when the daily budget is reached or the visitor exceeded `ORK_RATE_PER_HOUR`.
+- An OpenRouter 402 (key limit reached) ends the run with status `budget_exceeded` and a plain message, without retries;
+  401 ends it as `failed` ("API key missing or invalid").
+- Report summary gains `files_redacted` (export-file lines redacted).
+
+## 11. Review fixes (Dec 15)
+
+- `POST /api/requests` returns `{"request_id", "run_id", "token"}`. `identifiers` accepts only `email`, `full_name`,
+  `phone`, `customer_id`, each at most 200 characters. In demo mode the email must be at `example.com`,
+  `example.org` or `example.net`. With `ORK_DEMO_ISOLATE=1` (default) the sandbox is reset before each request and a
+  request is refused with 429 while another run is active (updated in the last 10 minutes); reset is refused too.
+- `POST /api/plans/{id}/approve|reject` require header `X-Run-Token: <token>` (403 otherwise), and only the run's latest,
+  not yet approved plan can be decided (409 otherwise). Reject locks the run row like approve.
+- `signing.verify(report, public_key)` requires the trusted key; `python -m orkiestro.verify` needs `--server URL` or
+  `--public-key`. `ORK_SIGNING_KEY` of any length is accepted (non-32-byte values are hashed to a seed).
+- Budgets: the daily budget is checked before every model call (`ORK_DAILY_BUDGET_ENFORCE=0` in the eval harness);
+  replies that arrive after a timeout are recorded with their billed cost.
+- Planner: `retain_legal_hold` on a table without a recorded hold becomes `delete_row`. Plan-item idempotency keys
+  include the round.
+- Resolver: phone matches must agree on every digit present (area code included); order numbers match whole tokens;
+  a row carrying another customer's `customer_ref` or email hash is a decoy, and an LLM match on it is vetoed.

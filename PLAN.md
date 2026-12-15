@@ -53,7 +53,9 @@ The overview page lists "Real-World Utility & Scalability (25%)" twice (page typ
 
 ## Phase 3 status (Dec 15)
 
-Works locally, verified by the orchestrator:
+Works locally, verified by the orchestrator. Historical notes: the run figures in this section came from traces in
+the local database, not from files in `evals/results/`, and predate the OpenRouter switch and the newer copy kinds.
+Not for the README.
 - 62 tests pass (`make test`): backend 28, generator 30, UI 4. Full all-seeds generator run: 100 passed (tester's run).
 - Two end-to-end runs on the demo data (seed 0) with real Gemini through the API: both completed, 29/29 planted database copies actioned, 0 decoys touched, 0 actions outside the ground truth, 0 residuals. Cost $0.044 and $0.021 per request. Database guardrail refused the pre-approval write (real DB error, visible in the trace).
 - Docker image builds and serves `/healthz`.
@@ -112,7 +114,7 @@ Done and verified by the orchestrator (99 tests pass with `make test`):
 Dev numbers (seeds 1-5, fake sandbox embeddings because of the free-tier embedding quota; not for the README):
 - gemini-3.1-flash-lite: 180/180 planted actioned, 0 decoys touched, 0 extra actions, 0 injections actioned, p50 45.9 s to approval, $0.008 mean, 19 retries.
 - gemini-3.5-flash-lite: same accuracy, p50 89.3 s, 74 retries. gemini-2.5-flash-lite is no longer available to new users (404). Decision: keep gemini-3.1-flash-lite.
-- Baselines (deterministic; test split): grep 702/1817 = 38.6% recall and touches the same-name decoy in 50/50 seeds; foreign-key traversal 617/1817 = 34.0%, 0 decoys.
+- Baselines (deterministic; test split, generator hash `6d7fa4d8...`, before the Dec 15 freeze; superseded, to be rerun by `make judge` on the frozen generator): grep 702/1817 = 38.6% recall and touches the same-name decoy in 50/50 seeds; foreign-key traversal 617/1817 = 34.0%, 0 decoys.
 
 Open:
 - All hits on seed 0 were found by deterministic rules; the Discovery LLM added none. Proposal to Oscar: add copy kinds exact search cannot find (descriptive ticket, differently keyed table, two-hop copy) before freezing the test set.
@@ -120,5 +122,13 @@ Open:
 
 ## Waiting for Oscar
 
-- Deploy to Render: needs your Render account, `OPENROUTER_API_KEY` set in the Render dashboard, and the free database (safe to create from Dec 15: expires Jan 14, after judging). Blueprint is ready in `render.yaml`. Unknown: whether Render's free Postgres allows `CREATE ROLE` (needed for the read-only agent role); fallback Neon free.
-- Review and commit everything (nothing is committed).
+- Untrack the Claude agent files now covered by `.gitignore`: `git rm -r --cached .claude` (files stay on disk), then commit.
+- Render dashboard: set `ORK_DAILY_BUDGET_USD` to `0.10` (Render keeps the old value until changed there).
+- Review and commit everything (nothing is committed by Claude).
+
+## Budget plan ($5 OpenRouter key limit)
+
+- Spent by Dec 15: about $0.30.
+- Reserved: final test split, once, after code freeze: about $0.90. One live demo run for screenshots and video: about $0.02.
+- Public demo: at most $0.10/day until Jan 8 (daily cap in the app).
+- No more dev-split runs unless a code change needs a live check; prefer seed 0 (one run, about $0.02).

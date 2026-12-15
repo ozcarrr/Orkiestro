@@ -44,6 +44,7 @@ def approve(plan_id: str, approved_by: str) -> str:
         run_id, request_id, status = row
         if status != "awaiting_approval":
             raise ApprovalError(f"run is {status}, not awaiting_approval")
+        _check_current_plan(c, run_id, plan_id)
         sha = c.execute("SELECT orkiestro.plan_hash(%s)", (plan_id,)).fetchone()[0]
         c.execute("INSERT INTO orkiestro.approvals (plan_id, approved_by, plan_sha256) VALUES (%s,%s,%s)", (plan_id, approved_by, sha))
         c.execute("UPDATE orkiestro.runs SET status='executing', updated_at=now() WHERE run_id=%s", (run_id,))
@@ -53,16 +54,28 @@ def approve(plan_id: str, approved_by: str) -> str:
     return sha
 
 
+def _check_current_plan(c, run_id, plan_id) -> None:
+    """Only the run's latest plan can be decided, and only once."""
+    latest = c.execute("SELECT plan_id FROM orkiestro.plans WHERE run_id = %s ORDER BY round DESC, created_at DESC LIMIT 1",
+                       (run_id,)).fetchone()[0]
+    if str(latest) != str(plan_id):
+        raise ApprovalError("this is not the run's current plan")
+    if c.execute("SELECT 1 FROM orkiestro.approvals WHERE plan_id = %s", (plan_id,)).fetchone():
+        raise ApprovalError("plan is already approved")
+
+
 def reject(plan_id: str, reason: str) -> None:
-    with db.pool().connection() as c:
-        row = c.execute("SELECT run_id FROM orkiestro.plans WHERE plan_id = %s", (plan_id,)).fetchone()
+    with db.pool().connection() as c:   # same row lock as approve(), so the two cannot both succeed
+        row = c.execute("""SELECT r.run_id, r.status FROM orkiestro.plans p JOIN orkiestro.runs r USING (run_id)
+                           WHERE p.plan_id = %s FOR UPDATE OF r""", (plan_id,)).fetchone()
         if not row:
             raise LookupError("plan not found")
-        st = c.execute("SELECT status FROM orkiestro.runs WHERE run_id = %s", (row[0],)).fetchone()[0]
+        run_id, st = row
         if st != "awaiting_approval":
             raise ApprovalError(f"run is {st}, not awaiting_approval")
-    trace.step(row[0], "system", "decision", f"plan rejected: {reason}"[:160])
-    trace.set_status(row[0], "rejected")
+        _check_current_plan(c, run_id, plan_id)
+        c.execute("UPDATE orkiestro.runs SET status='rejected', updated_at=now() WHERE run_id=%s", (run_id,))
+    trace.step(run_id, "system", "decision", f"plan rejected: {reason}"[:160])
 
 
 # ---------------------------------------------------------------- stages
@@ -141,7 +154,7 @@ def write_report(run_id, residuals) -> dict:
     decoys = [{"locator": h["locator"], "evidence": (["uncertain, left for human review"] if h["verdict"] == "uncertain" else []) + h["evidence"]}
               for h in agents.get_hits(run_id) if h["verdict"] in ("decoy", "uncertain")]
     body = {"run_id": str(run_id), "completed_at": datetime.now(timezone.utc).isoformat(),
-            "summary": {"actioned": len(done), "deleted": count("delete_row", "delete_chunk"), "redacted": count("redact_columns"),
+            "summary": {"actioned": len(done), "deleted": count("delete_row", "delete_chunk"), "redacted": count("redact_columns"), "files_redacted": count("redact_file_line"),
                         "retained": count("retain_legal_hold"), "decoys_untouched": len(decoys), "residuals": len(residuals)},
             "items": items, "decoys": decoys, "residuals": residuals,
             "totals": {"cost_usd": run["cost_usd"], "latency_ms": run["latency_ms"]}}

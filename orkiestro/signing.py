@@ -28,7 +28,14 @@ def _key() -> Ed25519PrivateKey:
             with os.fdopen(fd, "w") as f:
                 f.write(base64.b64encode(os.urandom(32)).decode())
         seed = path.read_text().strip()
-    return Ed25519PrivateKey.from_private_bytes(base64.b64decode(seed))
+    raw = base64.b64decode(seed + "=" * (-len(seed) % 4), altchars=b"-_") if seed else b""
+    if len(raw) != 32:  # e.g. a host-generated secret of another length: derive a stable 32-byte seed from it
+        raw = hashlib.sha256(seed.encode()).digest()
+    return Ed25519PrivateKey.from_private_bytes(raw)
+
+
+def private_seed() -> bytes:
+    return _key().private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())
 
 
 def public_key_b64() -> str:
@@ -45,13 +52,17 @@ def sign(report: dict) -> dict:
                           "signature": base64.b64encode(sig).decode()}}
 
 
-def verify(report: dict, public_key: str | None = None) -> bool:
+def verify(report: dict, public_key: str) -> bool:
+    """True only if the report is signed by `public_key`, the key the verifier trusts (published by the server
+    at /api/public-key). The key embedded in the report is never trusted by itself: anyone can sign with any key."""
     try:
+        if not public_key or report["signature"]["public_key"] != public_key:
+            return False
         s = report["signature"]
         data = canonical(report)
         if s["alg"] != "ed25519" or s["signed_sha256"] != hashlib.sha256(data).hexdigest():
             return False
-        pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key or s["public_key"]))
+        pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key))
         pub.verify(base64.b64decode(s["signature"]), data)
         return True
     except Exception:  # noqa: BLE001  any malformed input or bad signature is simply "not valid"

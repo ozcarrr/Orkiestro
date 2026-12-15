@@ -17,8 +17,10 @@ var Orkiestro = (function () {
     var d = Math.ceil((new Date(due) - new Date()) / 86400000);
     return isNaN(d) ? "" : (d >= 0 ? d + " days left" : (-d) + " days overdue");
   }
-  function api(method, url, body) {
+  function tokenFor(runId) { try { return localStorage.getItem("ork-token-" + runId) || ""; } catch (e) { return ""; } }
+  function api(method, url, body, runId) {
     var opt = { method: method, headers: {} };
+    if (runId) opt.headers["X-Run-Token"] = tokenFor(runId);
     if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
     return fetch(url, opt).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
@@ -105,12 +107,14 @@ var Orkiestro = (function () {
   }
   function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
   function hex(buf) { return Array.from(new Uint8Array(buf)).map(function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
-  function verifyReport(report) {
+  function verifyReport(report, trustedKey) {
+    // trustedKey comes from /api/public-key; the key embedded in the report is never trusted by itself
     var sig = report.signature;
+    if (!trustedKey || sig.public_key !== trustedKey) return Promise.resolve(false);
     var data = new TextEncoder().encode(canon(report, "signature"));
     return crypto.subtle.digest("SHA-256", data).then(function (d) {
       if (hex(d) !== sig.signed_sha256) return false;
-      return crypto.subtle.importKey("raw", b64(sig.public_key), { name: "Ed25519" }, false, ["verify"])
+      return crypto.subtle.importKey("raw", b64(trustedKey), { name: "Ed25519" }, false, ["verify"])
         .then(function (k) { return crypto.subtle.verify({ name: "Ed25519" }, k, b64(sig.signature), data); });
     });
   }
@@ -130,12 +134,14 @@ var Orkiestro = (function () {
     var db = el("button", null, "Download report JSON"); db.id = "download-btn";
     vb.addEventListener("click", function () {
       res.className = "sig-result"; res.textContent = "verifying...";
-      fetch("/api/runs/" + encodeURIComponent(r.run_id)).then(function (x) { return x.text(); }).then(function (t) {
-        var rep = parseRaw(t).report;
-        return verifyReport(rep);
+      Promise.all([
+        fetch("/api/runs/" + encodeURIComponent(r.run_id)).then(function (x) { return x.text(); }),
+        fetch("/api/public-key").then(function (x) { return x.json(); })
+      ]).then(function (got) {
+        return verifyReport(parseRaw(got[0]).report, got[1].public_key);
       }).then(function (ok) {
         res.className = "sig-result " + (ok ? "ok" : "bad");
-        res.textContent = ok ? "Signature valid" : "Signature INVALID";
+        res.textContent = ok ? "Signature valid (server key)" : "Signature INVALID or not signed by this server's key";
       }).catch(function (e) {
         res.className = "sig-result";
         res.textContent = (e && e.name === "NotSupportedError") || !(window.crypto && crypto.subtle)
@@ -176,6 +182,7 @@ var Orkiestro = (function () {
       if (f.full_name.value.trim()) ids.full_name = f.full_name.value.trim();
       if (f.phone.value.trim()) ids.phone = f.phone.value.trim();
       api("POST", "/api/requests", { identifiers: ids, regime: f.regime.value }).then(function (r) {
+        try { localStorage.setItem("ork-token-" + r.run_id, r.token); } catch (e) { /* approval then needs the same tab */ }
         location.href = "/runs/" + encodeURIComponent(r.run_id);
       }).catch(function (e) { $("form-error").textContent = e.message; });
     });
@@ -319,6 +326,10 @@ var Orkiestro = (function () {
       if (p.approved) {
         box.appendChild(el("div", "banner ok", "Approved by " + p.approved_by + " at " + fmtDate(p.approved_at) + ".  plan_sha256 " + String(p.plan_sha256).slice(0, 12)));
       } else if (waiting) {
+        if (!tokenFor(run.run_id)) {
+          box.appendChild(el("div", "banner", "Only the browser that created this request can approve or reject its plan."));
+          return;
+        }
         var by = el("input"); by.placeholder = "approved_by (name or email)";
         var ok = el("button", "primary", "Approve");
         var reason = el("input"); reason.placeholder = "reason for rejecting";
@@ -327,13 +338,13 @@ var Orkiestro = (function () {
         ok.addEventListener("click", function () {
           if (!by.value.trim()) { msg.textContent = "approved_by is required"; return; }
           ok.disabled = no.disabled = true;
-          api("POST", "/api/plans/" + encodeURIComponent(p.plan_id) + "/approve", { approved_by: by.value.trim() })
+          api("POST", "/api/plans/" + encodeURIComponent(p.plan_id) + "/approve", { approved_by: by.value.trim() }, run.run_id)
             .then(refresh).catch(function (e) { msg.textContent = e.message; ok.disabled = no.disabled = false; });
         });
         no.addEventListener("click", function () {
           if (!reason.value.trim()) { msg.textContent = "A reason is required to reject"; return; }
           ok.disabled = no.disabled = true;
-          api("POST", "/api/plans/" + encodeURIComponent(p.plan_id) + "/reject", { reason: reason.value.trim() })
+          api("POST", "/api/plans/" + encodeURIComponent(p.plan_id) + "/reject", { reason: reason.value.trim() }, run.run_id)
             .then(refresh).catch(function (e) { msg.textContent = e.message; ok.disabled = no.disabled = false; });
         });
         box.appendChild(el("div", "row", null, by, ok));

@@ -11,6 +11,8 @@ TEST_URL = ADMIN.rsplit("/", 1)[0] + "/" + TEST_DB
 
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["OPENROUTER_API_KEY"] = ""
+os.environ["ORK_RATE_PER_HOUR"] = "0"  # tests post many requests; test_rate_limit turns it on
+os.environ["ORK_DEMO_ISOLATE"] = "0"   # no sandbox reset per request in tests; test_demo_isolation turns it on
 os.environ["ORK_RUN_BUDGET_USD"] = "0.25"
 import tempfile  # noqa: E402
 os.environ["ORK_VAR_DIR"] = tempfile.mkdtemp(prefix="ork_test_var_")   # never the real var/

@@ -1,6 +1,43 @@
 # Orkiestro
 
-Agentic GDPR/CCPA deletion-request fulfillment that finds the copies everyone forgets (derived tables, logs, exports, embeddings) and proves they are gone. Entry for the Zyrelyx Global AI Hackathon (Dec 2026). Work in progress.
+Agentic GDPR/CCPA deletion-request fulfillment that finds the copies everyone forgets (analytics tables without
+foreign keys, support tickets, embedding chunks, web sessions, CSV exports, logs), asks a human to approve the plan,
+deletes through database-guarded functions, and proves completeness with a signed audit report.
+
+Entry for the Zyrelyx Global AI Hackathon (December 2026).
+
+Live demo: https://orkiestro.onrender.com (free hosting: the first load after a quiet period can take about a minute).
+The demo runs on a fictional company with fictional people and accepts only `example.com/.org/.net` emails. Each
+request starts on a freshly reset sandbox, one visitor at a time; only the browser that created a request can approve it.
+
+## The problem
+
+When a person asks a company to delete their data, the obvious rows are easy: the customer record and whatever hangs
+off it by foreign key. The copies that get missed are the ones nobody modelled: an ETL table keyed by a hash of the
+email, a support ticket that mentions an order number, the embedding chunks built from that ticket, a session table
+that only joins through an analytics event, a newsletter list where the address was typed with a `+tag`, a CSV export
+on a file share. Missing them is a compliance failure. Deleting a different person who happens to share a name is
+worse.
+
+## What Orkiestro does
+
+1. **Discovery** finds candidate copies. Deterministic sweeps first (exact email, email hash, customer reference,
+   order numbers, the phone number in any format, foreign-key joins, look-alike customers). Then an LLM agent with
+   read-only tools (describe tables, read-only SQL, vector search, file grep) looks for what the sweeps miss.
+2. **Identity resolver** decides, for every candidate, whether it is this person. Rules first; the LLM only for the
+   ambiguous rest. Hard guards override the LLM: a customer record with another email is never auto-matched, and a row
+   holding an email other than the subject's is never matched on the LLM's word.
+3. **Planner** proposes one action per row (delete, redact columns, delete chunk, redact file line, retain under legal
+   hold) as a dry run.
+4. **Human approval.** Nothing changes until a person approves the exact plan. The approval stores the plan's hash.
+5. **Executor** applies the plan through a SECURITY DEFINER function that refuses any item whose plan hash does not
+   match the approval. The executor's database role has no table privileges at all.
+6. **Prover** re-scans for residual copies and sends the run back to Discovery if it finds one (at most two rounds),
+   then writes an Ed25519-signed report that anyone can verify against the server's published key
+   (`/api/public-key`), in the browser or with `python -m orkiestro.verify`.
+
+Every step is visible in a live trace, including which layer found each copy (rules, LLM or prover) and every
+guardrail that fired.
 
 ## Architecture
 
@@ -11,7 +48,7 @@ flowchart LR
     Q --> W[Worker loop]
 
     subgraph Agents
-        D[Discovery agent<br/>LLM + read-only tools]
+        D[Discovery agent<br/>rules + LLM with read-only tools]
         R[Identity resolver<br/>rules first, LLM for ambiguous]
         P[Planner agent<br/>LLM, constrained actions]
         X[Executor<br/>deterministic]
@@ -38,11 +75,34 @@ flowchart LR
     D & R & P -. OpenRouter API .-> G[Gemini models]
 ```
 
-Details: [docs/architecture.md](docs/architecture.md)
+Details, failure modes and guardrails: [docs/architecture.md](docs/architecture.md). Contracts: [docs/api.md](docs/api.md).
 
-## Status
+## Results
 
-Working locally: Discovery, Resolver, Planner, human approval, Executor and Prover over the Postgres tables and pgvector chunks of the demo dataset, with a live trace UI. Not built yet: export-file discovery and execution, report signing, the eval harness, and the public deployment. See [PLAN.md](PLAN.md).
+Measured by `python -m evals.run` against generated companies whose ground truth (every planted copy, every decoy,
+every prompt-injection row) is written to a manifest. Each company has one data subject, four decoys (same name with
+another email, one-letter-off name, one-letter-off email, same street) and two support tickets carrying prompt
+injections. Model: `google/gemini-3.1-flash-lite` via OpenRouter, real embeddings.
+
+**Development companies 1-5** (used while building, so not a held-out score):
+
+| System | Copies actioned | Decoys touched | Wrongful actions | Injections acted on |
+|---|---|---|---|---|
+| Orkiestro | 215/215 | 0 | 0 | 0 |
+| grep baseline (email and name) | 67/215 | 5 | 5 | 0 |
+| foreign-key traversal baseline | 60/215 | 0 | 0 | 0 |
+
+Orkiestro: median 43.6 s from request to the approval screen, mean $0.018 per request. No baseline finds the phone-only
+ticket, the `+tag` newsletter row or the sessions; in Orkiestro the sessions and the newsletter row are found by the LLM
+agent, not by a rule.
+
+Source files: `evals/results/20261215T182438Z-dev-google_gemini-3.1-flash-lite.json`,
+`evals/results/20261215T182453Z-dev-baseline-grep.json`, `evals/results/20261215T182453Z-dev-baseline-fk.json`.
+These dev runs were made from uncommitted changes on top of commit d374d29 (recorded in each file as
+`"dirty": true`), before the review fixes of Dec 15; the held-out run below is made from a committed tree.
+
+**Held-out test companies 101-150:** pending. The test set was frozen on Dec 15 before any tuning for the newest copy
+kinds (generator hash in [PLAN.md](PLAN.md)); it is run once, after code freeze, with `make judge`.
 
 ## Quick start
 
@@ -55,12 +115,28 @@ make seed                   # local Postgres + demo dataset (fictional data)
 make dev                    # http://localhost:8000
 ```
 
-Tests (no Gemini calls): `make test`
+Tests (no LLM calls, no cost): `make test`
+
+Reproduce the numbers: `python -m evals.baselines --split dev --limit 5` (free) and
+`python -m evals.run --split dev --limit 5` (live, about $0.10).
+
+Verify a downloaded report: `python -m orkiestro.verify report.json --server https://orkiestro.onrender.com`
+
+## Limits
+
+- The sandbox is one generated company schema. Discovery's tools are generic, but the deterministic rules know
+  this schema's identifier columns.
+- The copy kinds were designed by the same team that built the agents. The test split holds out companies, not kinds.
+- One worker process; the queue supports more, but none were run.
+- The public demo caps model spend per day and per run, allows a few new requests per visitor per hour, and runs
+  one request at a time.
+- The identity rules recognise this sandbox's key formats (`cus_000123` references, `*_key` / `*_ref` / `*_token`
+  join columns). Recall on the generated companies shows how well rules and agent cover these copy kinds, not
+  performance on an arbitrary schema.
 
 ## Links
 
-
-- Plan and dates: [PLAN.md](PLAN.md)
+- Plan, dates and decisions: [PLAN.md](PLAN.md)
 - Idea selection: [docs/ideation.md](docs/ideation.md)
 - Third-party credits: [CREDITS.md](CREDITS.md)
 

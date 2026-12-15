@@ -65,7 +65,7 @@ def test_files_pipeline_redacts_in_place(sandbox, exports, make_run):
     with pytest.raises(ValueError):
         files.redact_line("file:marketing_export.csv:1")               # header is never redacted
     assert [h["found_by"] for h in view["hits"]]
-    assert signing.verify(view["report"])
+    assert signing.verify(view["report"], signing.public_key_b64())
 
 
 def _item(plan_id, locator="file:app.log:2"):
@@ -98,26 +98,45 @@ def test_signature_valid_and_tampered_fails(sandbox, exports, make_run, tmp_path
     pipeline.approve(pipeline.run_view(run)["plan"]["plan_id"], "tester")
     worker.drain(FakeLLM(run))
     rep = pipeline.run_view(run)["report"]
-    assert rep["signature"]["alg"] == "ed25519" and signing.verify(rep)
     pub = TestClient(app).get("/api/public-key").json()
+    assert rep["signature"]["alg"] == "ed25519" and signing.verify(rep, pub["public_key"])
     assert pub == {"alg": "ed25519", "public_key": rep["signature"]["public_key"]}
     path = tmp_path / "r.json"
     path.write_text(json.dumps(rep))
-    assert verify.main([str(path)]) == 0 and verify.main([str(path), "--public-key", pub["public_key"]]) == 0
+    assert verify.main([str(path), "--public-key", pub["public_key"]]) == 0
+    with pytest.raises(SystemExit):
+        verify.main([str(path)])                     # a trusted key is required
     bad = json.loads(json.dumps(rep))
     bad["summary"]["residuals"] = 99
-    assert not signing.verify(bad)
+    assert not signing.verify(bad, pub["public_key"])
     path.write_text(json.dumps(bad))
-    assert verify.main([str(path)]) == 1
+    assert verify.main([str(path), "--public-key", pub["public_key"]]) == 1
     other = signing.base64.b64encode(os.urandom(32)).decode()   # wrong public key
     assert not signing.verify(rep, other)
-
+    # a forged report signed with an attacker's own key, which it embeds, must not verify
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+    k = Ed25519PrivateKey.generate()
+    forged = json.loads(json.dumps(rep))
+    forged["summary"]["residuals"] = 0
+    forged["summary"]["actioned"] = 999
+    data = signing.canonical(forged)
+    forged["signature"] = {"alg": "ed25519", "signed_sha256": signing.hashlib.sha256(data).hexdigest(),
+                           "public_key": signing.base64.b64encode(k.public_key().public_bytes(
+                               serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode(),
+                           "signature": signing.base64.b64encode(k.sign(data)).decode()}
+    assert not signing.verify(forged, pub["public_key"])
+    path.write_text(json.dumps(forged))
+    assert verify.main([str(path), "--public-key", pub["public_key"]]) == 1
 
 def test_env_signing_key_used(monkeypatch):
     seed = signing.base64.b64encode(bytes(range(32))).decode()
     monkeypatch.setenv("ORK_SIGNING_KEY", seed)
     s = signing.sign({"a": 1})
-    assert signing.verify(s) and s["signature"]["public_key"] == signing.public_key_b64()
+    assert signing.verify(s, signing.public_key_b64())
+    monkeypatch.setenv("ORK_SIGNING_KEY", "x" * 43)          # a host-generated secret that is not a 32-byte seed
+    t = signing.sign({"a": 1})
+    assert signing.verify(t, signing.public_key_b64()) and t["signature"]["public_key"] != s["signature"]["public_key"]
 
 
 def test_llm_timeout_cuts_off_hung_call(sandbox, make_run, monkeypatch):
@@ -153,7 +172,7 @@ def test_found_by_llm(sandbox, make_run):
 def test_503_while_seeding_and_failure_never_crashes(monkeypatch):
     from orkiestro import app as appmod
     c = TestClient(app)
-    body = {"identifiers": {"email": "a@b.co"}, "regime": "GDPR"}
+    body = {"identifiers": {"email": "a@example.com"}, "regime": "GDPR"}
     monkeypatch.setitem(appmod.SEED, "state", "seeding")
     assert c.get("/healthz").json() == {"ok": True, "demo_data": "seeding"}
     for r in (c.post("/api/requests", json=body), c.post("/api/demo/reset")):

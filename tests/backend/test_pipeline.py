@@ -156,7 +156,7 @@ def test_api(sandbox, make_run):
     assert c.post("/api/requests", json={"identifiers": {"email": "jane.doe@example.com", "full_name": "Jane Doe"}, "regime": "XX"}).status_code == 422
     r = c.post("/api/requests", json={"identifiers": {"email": "jane.doe@example.com", "full_name": "Jane Doe", "phone": "+1 555 0100"}, "regime": "CCPA"})
     assert r.status_code == 201
-    run = r.json()["run_id"]
+    run, tok = r.json()["run_id"], {"X-Run-Token": r.json()["token"]}
     assert c.get("/api/requests").json()[0]["run_id"] == run and c.get("/api/requests").json()[0]["subject_label"] == "Jane Doe"
     assert c.get(f"/api/runs/{run}").json()["status"] == "queued"
     assert c.get("/api/runs/not-a-uuid").status_code == 404 and "error" in c.get("/api/runs/not-a-uuid").json()
@@ -164,8 +164,11 @@ def test_api(sandbox, make_run):
     v = c.get(f"/api/runs/{run}").json()
     assert v["status"] == "awaiting_approval" and v["plan"]["approved"] is False
     plan = v["plan"]["plan_id"]
-    assert c.post(f"/api/plans/{plan}/approve", json={"approved_by": "me"}).json()["plan_sha256"] == v["plan"]["plan_sha256"]
-    assert c.post(f"/api/plans/{plan}/approve", json={"approved_by": "me"}).status_code == 409
+    assert c.post(f"/api/plans/{plan}/approve", json={"approved_by": "me"}).status_code == 403            # no token
+    assert c.post(f"/api/plans/{plan}/approve", json={"approved_by": "me"}, headers={"X-Run-Token": "x" * 32}).status_code == 403
+    assert c.post(f"/api/plans/{plan}/reject", json={"reason": "r"}).status_code == 403
+    assert c.post(f"/api/plans/{plan}/approve", json={"approved_by": "me"}, headers=tok).json()["plan_sha256"] == v["plan"]["plan_sha256"]
+    assert c.post(f"/api/plans/{plan}/approve", json={"approved_by": "me"}, headers=tok).status_code == 409
     worker.drain(FakeLLM(run))
     assert c.get(f"/api/runs/{run}").json()["report"]["summary"]["residuals"] == 0
     with c.stream("GET", f"/api/runs/{run}/events") as s:

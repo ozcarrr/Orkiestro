@@ -34,20 +34,29 @@ def _retryable(e: Exception) -> bool:
     return isinstance(e, (TimeoutError, httpx.TimeoutException, httpx.TransportError))
 
 
-def _with_timeout(fn, seconds: float):
-    """Run fn in a daemon thread and give up after `seconds` (a hung call cannot block the run)."""
+def _with_timeout(fn, seconds: float, on_late=None):
+    """Run fn in a daemon thread and give up after `seconds` (a hung call cannot block the run).
+    A reply that arrives after we gave up is still billed by the provider: on_late(result) records it."""
     box: dict = {}
+    lock = threading.Lock()
 
     def target():
         try:
-            box["r"] = fn()
+            r = fn()
+            with lock:
+                box["r"] = r
+                late = box.get("abandoned")
+            if late and on_late:
+                on_late(r)
         except BaseException as e:  # noqa: BLE001
             box["e"] = e
     t = threading.Thread(target=target, daemon=True)
     t.start()
     t.join(seconds)
-    if t.is_alive():
-        raise TimeoutError(f"LLM call exceeded {seconds:g}s")
+    with lock:
+        if "r" not in box and "e" not in box:
+            box["abandoned"] = True
+            raise TimeoutError(f"LLM call exceeded {seconds:g}s")
     if "e" in box:
         raise box["e"]
     return box["r"]
@@ -75,6 +84,13 @@ def normalize(v: list[float], dim: int) -> list[float]:
     return [x / n for x in v]
 
 
+def _usage_cost(r: dict) -> tuple[tuple[int, int], float]:
+    """((tokens_in, tokens_out), cost): the billed cost OpenRouter reports, else the price table."""
+    u = r.get("usage") or {}
+    t_in, t_out = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+    return (t_in, t_out), (float(u["cost"]) if u.get("cost") is not None else cost_of(t_in, t_out))
+
+
 def message_of(r: dict) -> dict:
     return ((r.get("choices") or [{}])[0].get("message")) or {}
 
@@ -86,13 +102,22 @@ class LLM:
     def _check_budget(self):
         if trace.run_cost(self.run_id) >= config.run_budget():
             raise BudgetExceeded(f"run budget ${config.run_budget():.2f} exceeded")
+        if config.daily_budget_enforced() and trace.cost_today() >= config.daily_budget():
+            raise BudgetExceeded(f"daily budget ${config.daily_budget():.2f} for all runs reached")
+
+    def _late(self, label):
+        def record(r):
+            u, cost = _usage_cost(r)
+            trace.step(self.run_id, "system", "llm", f"{label}: late reply after timeout, billed",
+                       {"label": label}, {}, u[0], u[1], cost, 0)
+        return record
 
     def _call(self, req: dict) -> dict:
         return openrouter.chat(req["messages"], config.llm_timeout() + 3, tools=req.get("tools"),
                                json_schema=req.get("json_schema"))
 
     def _raw(self, req: dict) -> dict:
-        return _with_timeout(lambda: self._call(req), config.llm_timeout())
+        return _with_timeout(lambda: self._call(req), config.llm_timeout(), self._late(getattr(self, "_label", "call")))
 
     def generate(self, agent, label, req: dict) -> dict:
         """One logged LLM call with retries. Returns the raw OpenRouter response."""
@@ -100,6 +125,7 @@ class LLM:
         for attempt in range(MAX_RETRIES + 1):
             t0 = time.time()
             try:
+                self._label = label
                 r = self._raw(req)
                 break
             except Exception as e:  # noqa: BLE001
@@ -111,8 +137,7 @@ class LLM:
                            f"{label}: {type(e).__name__} (attempt {attempt + 1}/{MAX_RETRIES}), retry in {delay:.1f}s")
                 _sleep(delay)
         u = r.get("usage") or {}
-        t_in, t_out = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
-        cost = float(u["cost"]) if u.get("cost") is not None else cost_of(t_in, t_out)
+        (t_in, t_out), cost = _usage_cost(r)
         msg = message_of(r)
         calls = [c["function"]["name"] for c in (msg.get("tool_calls") or [])]
         trace.step(self.run_id, agent, "llm", f"{label}: {t_in} in / {t_out} out" + (f", calls {calls}" if calls else ""),

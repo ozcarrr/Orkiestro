@@ -3,7 +3,7 @@ import logging
 import threading
 import zlib
 
-from . import db, pipeline, trace
+from . import db, openrouter, pipeline, trace
 from .llm import BudgetExceeded
 
 log = logging.getLogger("orkiestro.worker")
@@ -43,16 +43,30 @@ def process(job, llm=None) -> None:
             trace.step(run_id, "system", "error", f"budget exceeded: {e}")
             trace.set_status(run_id, "budget_exceeded", error=str(e))
             finish(job_id, "done")
+        except openrouter.APIError as e:
+            if e.status not in (401, 402):
+                retry_or_fail(job_id, run_id, attempts, e)
+            else:  # key limit reached or key missing: retrying cannot help
+                msg = ("the demo's model budget is used up (API key limit reached); the run cannot continue"
+                       if e.status == 402 else "the model API key is missing or invalid")
+                trace.step(run_id, "system", "error", msg)
+                trace.set_status(run_id, "budget_exceeded" if e.status == 402 else "failed", error=msg)
+                finish(job_id, "done")
         except Exception as e:  # noqa: BLE001
-            log.exception("job %s failed", job_id)
-            trace.step(run_id, "system", "error", f"job attempt {attempts} failed: {type(e).__name__}: {str(e)[:100]}")
-            if attempts >= MAX_ATTEMPTS:
-                trace.set_status(run_id, "failed", error=f"{type(e).__name__}: {e}"[:500])
-                finish(job_id, "failed")
-            else:
-                finish(job_id, "queued", 5 * attempts)
+            retry_or_fail(job_id, run_id, attempts, e)
         finally:
             c.execute("SELECT pg_advisory_unlock(%s)", (key,))
+
+
+def retry_or_fail(job_id, run_id, attempts, e) -> None:
+    """Requeue a failed job with backoff, or mark the run failed after MAX_ATTEMPTS."""
+    log.exception("job %s failed", job_id)
+    trace.step(run_id, "system", "error", f"job attempt {attempts} failed: {type(e).__name__}: {str(e)[:100]}")
+    if attempts >= MAX_ATTEMPTS:
+        trace.set_status(run_id, "failed", error=f"{type(e).__name__}: {e}"[:500])
+        finish(job_id, "failed")
+    else:
+        finish(job_id, "queued", 5 * attempts)
 
 
 def drain(llm=None, limit=50) -> int:

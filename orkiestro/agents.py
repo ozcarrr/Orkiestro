@@ -127,10 +127,7 @@ def discovery(run_id, llm, ident: dict, rnd: int) -> None:
     phones = {ident.get("phone", "")} | {r[0] for r in tools.query(
         "SELECT phone FROM sandbox.customers WHERE lower(email) = lower(%s) AND phone IS NOT NULL", (email,))}
     for ph in sorted(p for p in phones if p):
-        pat = tools.phone_pattern(ph)
-        if not pat:
-            continue
-        out = tools.sweep_regex(pat)
+        out = tools.sweep_phone(ph)
         tool_step(run_id, "discovery", "sweep_phone", {"phone": ph}, out, f"sweep_phone({ph}, any format) -> {out['count']} matches")
         for m in out["matches"][:HIT_CAP]:
             upsert_hit(run_id, m["locator"], ph, "phone (any format)", rnd)
@@ -292,6 +289,16 @@ def resolver(run_id, llm, ident: dict, rnd: int) -> None:
     subject_mailbox = canon_email(email)
     other_mailboxes = {canon_email(r[0]) for r in tools.query("SELECT email FROM sandbox.customers WHERE lower(email) <> %s", (email,))}
     other_mailboxes.discard(subject_mailbox)
+    others = tools.query("SELECT id, email FROM sandbox.customers WHERE lower(email) <> %s", (email,))
+    other_keys = {f"cus_{i:06d}" for i, _ in others} | {sha(e) for _, e in others}   # another person's ref or email hash
+
+    def other_person_key(row: dict) -> str | None:
+        own = arefs | {esha}
+        vals = {v for v in row.values() if isinstance(v, str)}
+        if vals & own:
+            return None
+        hit = vals & other_keys
+        return sorted(hit)[0] if hit else None
 
     email_re = re.compile(r"(?<![\w.+@-])" + re.escape(email) + r"(?![\w-]|\.\w)", re.I)
     ref_re = re.compile(r"(?<![\w])(?:" + "|".join(map(re.escape, sorted(arefs))) + r")(?!\d)", re.I) if arefs else None
@@ -327,7 +334,7 @@ def resolver(run_id, llm, ident: dict, rnd: int) -> None:
                 return 0.99, ["ticket submitted from the exact email"]
             text = f"{row['subject']} {row['body']}"
             for n in onums:
-                if n in text:
+                if re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", text):
                     return 0.95, [f"mentions order number {n} of matched customer"]
         if t == "doc_chunks" and row["source_ticket_id"] in matched_tickets:
             return 0.99, ["chunk built from a matched ticket"]
@@ -338,6 +345,9 @@ def resolver(run_id, llm, ident: dict, rnd: int) -> None:
             owners = emails & other_mailboxes
             if owners:
                 return "decoy", [f"holds the email of another customer ({sorted(owners)[0]})"]
+            key = other_person_key(row)
+            if key:
+                return "decoy", [f"holds another customer's key ({key[:16]})"]
         return None, None
 
     # pass 1 in table order so tickets are decided before chunks
@@ -414,10 +424,11 @@ def resolver(run_id, llm, ident: dict, rnd: int) -> None:
                 verdict, evidence = "uncertain", ["rule veto: customer record with a different email is never auto-matched"] + evidence
                 trace.step(run_id, "resolver", "guardrail", f"veto: llm match on {h['locator']} downgraded to uncertain")
             elif verdict == "match" and not is_file(h["locator"]):
-                emails = row_emails(tools.fetch_row(h["locator"]) or {})
-                if emails and subject_mailbox not in emails:
+                row = tools.fetch_row(h["locator"]) or {}
+                emails = row_emails(row)
+                if (emails and subject_mailbox not in emails) or other_person_key(row):
                     # Hard guard: an email that differs from the subject's (a typo-like near miss) is never evidence of a match.
-                    verdict, evidence = "uncertain", ["rule veto: row holds a different email than the subject's"] + evidence
+                    verdict, evidence = "uncertain", ["rule veto: row holds another email or another customer's key"] + evidence
                     trace.step(run_id, "resolver", "guardrail", f"veto: llm match on {h['locator']} (different email) downgraded")
             _set_verdict(run_id, h["locator"], verdict, max(0.0, min(1.0, v.confidence)), evidence, "llm")
             if verdict == "match" and table_of(h["locator"]) == "support_tickets":
@@ -489,6 +500,8 @@ def postprocess(draft: list[PlanItemDraft], matched: dict[str, dict], holds: dic
             force(it, "retain_legal_hold", [], f"legal hold: {holds[f'sandbox.{t}']}")
         elif t == "doc_chunks":
             force(it, "delete_chunk", [], it["reason"] or "lineage chunk")
+        elif it["action"] == "retain_legal_hold":       # only a recorded legal hold can keep a row
+            force(it, "delete_row", [], f"no legal hold on sandbox.{t}; retention proposed by the planner refused")
         elif it["action"] == "delete_chunk":
             force(it, "delete_row", [], it["reason"])
         elif it["action"] == "redact_columns":
@@ -548,7 +561,7 @@ def planner(run_id, llm, rnd: int) -> str:
             c.execute("""INSERT INTO orkiestro.plan_items (plan_id, hit_id, locator, action, columns, reason, added_by, idempotency_key, ordering)
                          VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                       (plan_id, hit_ids.get(it["locator"]), it["locator"], it["action"], it["columns"],
-                       it["reason"][:500], it["added_by"], f"{run_id}:{it['locator']}:{it['action']}", n))
+                       it["reason"][:500], it["added_by"], f"{run_id}:r{rnd}:{it['locator']}:{it['action']}", n))
     trace.step(run_id, "planner", "decision", f"plan with {len(ordered)} items ({sum(i['added_by'] == 'rule' for i in ordered)} added by rules)",
                {}, {"items": [(i["locator"], i["action"]) for i in ordered]})
     return str(plan_id)

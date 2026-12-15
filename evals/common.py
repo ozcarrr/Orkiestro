@@ -23,6 +23,7 @@ def setup_env():
         sys.exit("refusing to run: the eval database must be named ork_eval")
     os.environ["DATABASE_URL"] = EVAL_DSN
     os.environ["ORK_VAR_DIR"] = str(EVAL_VAR)
+    os.environ["ORK_DAILY_BUDGET_ENFORCE"] = "0"   # the demo cap does not apply to one-off eval runs
     (EVAL_VAR / "exports").mkdir(parents=True, exist_ok=True)
     (EVAL_VAR / "manifests").mkdir(parents=True, exist_ok=True)
 

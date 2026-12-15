@@ -24,8 +24,9 @@ redacted, or `retain_legal_hold`). Baselines name locators and are scored the sa
 - `cost_usd`, `llm_calls`, `retry_steps` (trace steps of kind `retry`) come from the run's own trace.
 - p50 and p95 use linear interpolation between ranks. A seed that fails stays in the file as a row with `error`
   or `final_status`; it counts as not actioned.
-- Cost uses the single price table in `orkiestro/config.py` for every model, so costs of different models are
-  not comparable; compare token counts (`tokens_in`, `tokens_out`) instead.
+- Cost per call is the billed cost OpenRouter returns with each response (`usage.cost`); the price table in
+  `orkiestro/config.py` is used only when a response carries no cost. Calls abandoned after the timeout are still
+  billed and recorded when their reply arrives.
 
 ## Baselines
 

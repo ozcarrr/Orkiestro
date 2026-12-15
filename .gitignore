@@ -1,14 +1,37 @@
+# secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+signing_key
+
+# local runtime data (demo database exports, signing key, caches, screenshots)
+var/
+
+# Claude Code: agent definitions and local settings stay on this machine
+.claude/
+
+# Python
 __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# tooling and OS
 node_modules/
+test-results/
+playwright-report/
+*.log
 *.sqlite
 *.db
+.idea/
+.vscode/
 .DS_Store
-.claude/settings.local.json
-var/

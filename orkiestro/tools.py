@@ -133,6 +133,37 @@ def sweep_regex(pattern: str) -> dict:
     return {"count": len(matches), "matches": matches}
 
 
+PHONE_TOKEN = re.compile(r"\+?[0-9][0-9 ().-]{5,}[0-9]")
+
+
+def phone_in(text: str, phone: str) -> bool:
+    """True if text holds this phone number: some phone-like run of digits whose digits are a suffix of the
+    phone's digits, at least 7 long. '(212) 555-0100' is not '+1 555 0100'; '555-0100' and '1-555-0100' are."""
+    want = re.sub(r"\D", "", phone or "")
+    for m in PHONE_TOKEN.finditer(text or ""):
+        got = re.sub(r"\D", "", m.group())
+        if len(got) >= 7 and want.endswith(got):
+            return True
+    return False
+
+
+def sweep_phone(phone: str) -> dict:
+    """The phone in any common format: a regex pass in SQL, then an exact digit check on each full value."""
+    pat = phone_pattern(phone)
+    if not pat:
+        return {"count": 0, "matches": []}
+    out = []
+    for m in sweep_regex(pat)["matches"]:
+        if m["locator"].startswith("file:"):
+            full = files.read_line(m["locator"]) or ""
+        else:
+            row = fetch_row(m["locator"]) or {}
+            full = str(row.get(m["column"], ""))
+        if phone_in(full, phone):
+            out.append(m)
+    return {"count": len(out), "matches": out}
+
+
 def vector_search(embedding: list[float], k: int = 5) -> dict:
     vec = "[" + ",".join(f"{x:.6f}" for x in embedding) + "]"
     with _reader() as c:
