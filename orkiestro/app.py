@@ -15,7 +15,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
-from . import config, db, pipeline, signing, worker
+from . import trace, config, db, pipeline, signing, worker
 
 log = logging.getLogger("orkiestro.app")
 WEB = config.ROOT / "web"
@@ -40,7 +40,7 @@ def seed_demo(force=False) -> bool:
             pass
     var = config.var_dir()
     gen.generate(0, config.database_url(), str(var / "exports"), str(var / "manifests"),
-                 "gemini" if config.env("GEMINI_API_KEY") else "fake")
+                 "api" if config.env("OPENROUTER_API_KEY") else "fake")
     db.grant_sandbox()
     return True
 
@@ -135,6 +135,8 @@ def run_page(request: Request, run_id: str):
 @app.post("/api/requests", status_code=201)
 def post_request(body: NewRequest):
     _seed_gate()
+    if trace.cost_today() >= config.daily_budget():
+        raise HTTPException(429, f"daily demo budget of ${config.daily_budget():.2f} reached; try again after 00:00 UTC")
     email = str(body.identifiers.get("email", "")).strip()
     if "@" not in email:
         raise HTTPException(422, "identifiers.email is required")

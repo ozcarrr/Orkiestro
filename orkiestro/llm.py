@@ -1,14 +1,15 @@
-"""Gemini wrapper: timeout, bounded retry with backoff, Pydantic validation with one repair call,
-cost accounting, and the per-run budget."""
+"""LLM wrapper over OpenRouter: timeout, bounded retry with backoff, Pydantic validation with one repair call,
+cost accounting (billed cost reported by OpenRouter, price table as fallback), and the per-run budget."""
+import json
+import math
 import random
 import threading
 import time
 
-from google import genai
-from google.genai import errors, types
+import httpx
 from pydantic import BaseModel, ValidationError
 
-from . import config, trace
+from . import config, openrouter, trace
 
 MAX_RETRIES = 4
 _sleep = time.sleep  # patched in tests
@@ -28,14 +29,13 @@ def cost_of(tokens_in: int, tokens_out: int, model: str | None = None) -> float:
 
 
 def _retryable(e: Exception) -> bool:
-    if isinstance(e, errors.APIError):
-        return e.code == 429 or (e.code or 0) >= 500
-    name = type(e).__name__
-    return isinstance(e, TimeoutError) or "Timeout" in name or "ConnectError" in name or "ReadError" in name
+    if isinstance(e, openrouter.APIError):
+        return e.status in (408, 429) or e.status >= 500
+    return isinstance(e, (TimeoutError, httpx.TimeoutException, httpx.TransportError))
 
 
 def _with_timeout(fn, seconds: float):
-    """Run fn in a daemon thread and give up after `seconds` (a hung SDK call cannot block the run)."""
+    """Run fn in a daemon thread and give up after `seconds` (a hung call cannot block the run)."""
     box: dict = {}
 
     def target():
@@ -53,34 +53,54 @@ def _with_timeout(fn, seconds: float):
     return box["r"]
 
 
+def _lower_types(schema):
+    """Tool declarations are written with Gemini-style upper-case types; JSON Schema wants lower case."""
+    if isinstance(schema, dict):
+        return {k: (v.lower() if k == "type" and isinstance(v, str) else _lower_types(v)) for k, v in schema.items()}
+    if isinstance(schema, list):
+        return [_lower_types(x) for x in schema]
+    return schema
+
+
+def to_tools(decls: list[dict]) -> list[dict]:
+    return [{"type": "function", "function": {"name": d["name"], "description": d["description"],
+                                              "parameters": _lower_types(d["parameters"])}} for d in decls]
+
+
+def normalize(v: list[float], dim: int) -> list[float]:
+    """Truncate to `dim` and L2-normalize. gemini-embedding-001 is Matryoshka-trained, so a prefix is a valid
+    lower-dimensional embedding once renormalized (used if the provider ignores the dimensions parameter)."""
+    v = v[:dim]
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return [x / n for x in v]
+
+
+def message_of(r: dict) -> dict:
+    return ((r.get("choices") or [{}])[0].get("message")) or {}
+
+
 class LLM:
     def __init__(self, run_id):
         self.run_id = run_id
-        self._client = None
-
-    @property
-    def client(self):
-        if self._client is None:
-            self._client = genai.Client(http_options=types.HttpOptions(timeout=int((config.llm_timeout() + 3) * 1000)))  # SDK unit is ms
-        return self._client
 
     def _check_budget(self):
         if trace.run_cost(self.run_id) >= config.run_budget():
             raise BudgetExceeded(f"run budget ${config.run_budget():.2f} exceeded")
 
-    def _call(self, contents, cfg):
-        return self.client.models.generate_content(model=config.model(), contents=contents, config=cfg)
+    def _call(self, req: dict) -> dict:
+        return openrouter.chat(req["messages"], config.llm_timeout() + 3, tools=req.get("tools"),
+                               json_schema=req.get("json_schema"))
 
-    def _raw(self, contents, cfg):
-        return _with_timeout(lambda: self._call(contents, cfg), config.llm_timeout())
+    def _raw(self, req: dict) -> dict:
+        return _with_timeout(lambda: self._call(req), config.llm_timeout())
 
-    def generate(self, agent, label, contents, cfg):
-        """One logged Gemini call with retries. Returns the raw response."""
+    def generate(self, agent, label, req: dict) -> dict:
+        """One logged LLM call with retries. Returns the raw OpenRouter response."""
         self._check_budget()
         for attempt in range(MAX_RETRIES + 1):
             t0 = time.time()
             try:
-                r = self._raw(contents, cfg)
+                r = self._raw(req)
                 break
             except Exception as e:  # noqa: BLE001
                 if not _retryable(e) or attempt == MAX_RETRIES:
@@ -90,29 +110,34 @@ class LLM:
                 trace.step(self.run_id, agent, "retry",
                            f"{label}: {type(e).__name__} (attempt {attempt + 1}/{MAX_RETRIES}), retry in {delay:.1f}s")
                 _sleep(delay)
-        u = r.usage_metadata
-        t_in = (u.prompt_token_count or 0) if u else 0
-        t_out = ((u.candidates_token_count or 0) + (getattr(u, "thoughts_token_count", 0) or 0)) if u else 0
-        calls = [c.name for c in (r.function_calls or [])]
+        u = r.get("usage") or {}
+        t_in, t_out = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+        cost = float(u["cost"]) if u.get("cost") is not None else cost_of(t_in, t_out)
+        msg = message_of(r)
+        calls = [c["function"]["name"] for c in (msg.get("tool_calls") or [])]
         trace.step(self.run_id, agent, "llm", f"{label}: {t_in} in / {t_out} out" + (f", calls {calls}" if calls else ""),
-                   {"label": label}, {"text": (r.text or "")[:1500] if not calls else "", "calls": calls},
-                   t_in, t_out, cost_of(t_in, t_out), int((time.time() - t0) * 1000))
+                   {"label": label, "model": r.get("model")},
+                   {"text": (msg.get("content") or "")[:1500] if not calls else "", "calls": calls,
+                    "cost_source": "openrouter" if u.get("cost") is not None else "price_table"},
+                   t_in, t_out, cost, int((time.time() - t0) * 1000))
         self._check_budget()
         return r
 
     def structured(self, agent, label, prompt, model: type[BaseModel], system=None):
-        cfg = types.GenerateContentConfig(system_instruction=system, response_mime_type="application/json",
-                                          response_schema=model, temperature=0)
-        r = self.generate(agent, label, prompt, cfg)
+        def req(user):
+            msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": user}]
+            return {"messages": msgs, "json_schema": (model.__name__, model.model_json_schema())}
+        r = self.generate(agent, label, req(prompt))
+        text = message_of(r).get("content") or ""
         try:
-            return model.model_validate_json(r.text or "")
+            return model.model_validate_json(text)
         except ValidationError as e:
             trace.step(self.run_id, agent, "retry", f"{label}: invalid output, repair call: {str(e)[:100]}")
-            repair = (f"{prompt}\n\nYour previous answer was:\n{(r.text or '')[:3000]}\n\n"
+            repair = (f"{prompt}\n\nYour previous answer was:\n{text[:3000]}\n\n"
                       f"It failed validation:\n{str(e)[:1500]}\nReturn corrected JSON only.")
-            r = self.generate(agent, label + " (repair)", repair, cfg)
+            r = self.generate(agent, label + " (repair)", req(repair))
             try:
-                return model.model_validate_json(r.text or "")
+                return model.model_validate_json(message_of(r).get("content") or "")
             except ValidationError as e2:
                 trace.step(self.run_id, agent, "error", f"{label}: output still invalid after repair")
                 raise StepError(f"{label}: invalid structured output: {e2}") from e2
@@ -120,27 +145,27 @@ class LLM:
     def tool_loop(self, agent, system, goal, decls, execute, max_calls=25, should_stop=None):
         """Function-calling loop. execute(name, args) -> dict. Stops at max_calls tool calls,
         when the model stops calling tools, or when should_stop() returns a reason string."""
-        cfg = types.GenerateContentConfig(
-            system_instruction=system, temperature=0,
-            tools=[types.Tool(function_declarations=decls)],
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
-        contents = [types.Content(role="user", parts=[types.Part.from_text(text=goal)])]
+        tools = to_tools(decls)
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": goal}]
         used = 0
         while used < max_calls:
-            r = self.generate(agent, f"{agent} step {used}", contents, cfg)
-            calls = r.function_calls or []
+            r = self.generate(agent, f"{agent} step {used}", {"messages": messages, "tools": tools})
+            msg = message_of(r)
+            calls = msg.get("tool_calls") or []
             if not calls:
                 return used
-            contents.append(r.candidates[0].content)
-            parts = []
-            for fc in calls:
+            messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
+            for c in calls:
                 if used >= max_calls:
                     out = {"error": "tool call limit reached"}
                 else:
                     used += 1
-                    out = execute(fc.name, dict(fc.args or {}))
-                parts.append(types.Part.from_function_response(name=fc.name, response={"result": out}))
-            contents.append(types.Content(role="user", parts=parts))
+                    try:
+                        args = json.loads(c["function"].get("arguments") or "{}")
+                        out = execute(c["function"]["name"], args if isinstance(args, dict) else {})
+                    except json.JSONDecodeError as e:
+                        out = {"error": f"arguments are not valid JSON: {e}"}
+                messages.append({"role": "tool", "tool_call_id": c.get("id", ""), "content": json.dumps(out, default=str)})
             reason = should_stop() if should_stop else None
             if reason:
                 trace.step(self.run_id, agent, "decision", f"{agent} stopped: {reason}")
@@ -152,16 +177,18 @@ class LLM:
         for attempt in range(MAX_RETRIES + 1):
             t0 = time.time()
             try:
-                r = _with_timeout(lambda: self.client.models.embed_content(
-                    model=config.embed_model(), contents=texts,
-                    config=types.EmbedContentConfig(output_dimensionality=768)), config.llm_timeout())
+                r = _with_timeout(lambda: openrouter.embed(texts, config.llm_timeout() + 3, dimensions=config.EMBED_DIM),
+                                  config.llm_timeout())
                 break
             except Exception as e:  # noqa: BLE001
                 if not _retryable(e) or attempt == MAX_RETRIES:
                     raise
                 trace.step(self.run_id, "system", "retry", f"embed: {type(e).__name__} (attempt {attempt + 1})")
                 _sleep(min(2 ** attempt, 16) * (0.5 + random.random()))
-        tokens = sum(len(t) for t in texts) // 4 + 1
-        trace.step(self.run_id, "system", "llm", f"embed {len(texts)} text(s), ~{tokens} tokens",
-                   {}, {}, tokens, 0, tokens * config.EMBED_PRICE / 1e6, int((time.time() - t0) * 1000))
-        return [e.values for e in r.embeddings]
+        u = r.get("usage") or {}
+        tokens = int(u.get("prompt_tokens") or u.get("total_tokens") or 0)
+        cost = float(u["cost"]) if u.get("cost") is not None else tokens * config.EMBED_PRICE / 1e6
+        trace.step(self.run_id, "system", "llm", f"embed {len(texts)} text(s), {tokens} tokens",
+                   {}, {}, tokens, 0, cost, int((time.time() - t0) * 1000))
+        rows = sorted(r["data"], key=lambda d: d.get("index", 0))
+        return [normalize(d["embedding"], config.EMBED_DIM) for d in rows]

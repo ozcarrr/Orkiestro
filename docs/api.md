@@ -142,16 +142,17 @@ Replays all past steps on connect, then streams new ones. Event types:
 | Name | Default | Meaning |
 |---|---|---|
 | `DATABASE_URL` | `postgresql://orkiestro:orkiestro@localhost:5433/orkiestro` | Owner connection (migrations, generator) |
-| `GEMINI_API_KEY` | required | Google AI Studio key |
-| `ORK_MODEL` | `gemini-3.1-flash-lite` | Model for all LLM roles |
-| `ORK_EMBED_MODEL` | `gemini-embedding-001` | Embedding model, 768 dims |
+| `OPENROUTER_API_KEY` | required | OpenRouter key (set a usage limit on it) |
+| `ORK_MODEL` | `google/gemini-3.1-flash-lite` | OpenRouter model id for all LLM roles |
+| `ORK_DAILY_BUDGET_USD` | `0.50` | Total LLM spend per UTC day; new requests get 429 above it |
+| `ORK_EMBED_MODEL` | `google/gemini-embedding-001` | OpenRouter embedding model, 768 dims |
 | `ORK_RUN_BUDGET_USD` | `0.25` | Per-run cost cap |
 | `ORK_DEMO_MODE` | `1` | Reset endpoint and auto-seed on startup |
 | `ORK_VAR_DIR` | `var` | Exports, manifests, embedding cache |
 
 ## 7. Clarifications after Phase 3 integration (Dec 15)
 
-- Manifest `kind` values: `direct`, `fk_child`, `legal_hold`, `no_fk_copy`, `mention_by_order_number`, `mention_by_name`, `lineage_chunk`, `file_copy` (planted); `same_name_other_email`, `similar_name`, `email_near_miss`, `same_address_other_person` (decoys).
+- Manifest `kind` values: `direct`, `fk_child`, `legal_hold`, `no_fk_copy`, `mention_by_order_number`, `mention_by_name`, `lineage_chunk`, `file_copy`, `mention_by_phone`, `variant_email_copy`, `session_copy` (planted; the last three added Dec 15); `same_name_other_email`, `similar_name`, `email_near_miss`, `same_address_other_person` (decoys).
 - Export file is `marketing_export.csv` (no date suffix), plus `app.log`.
 - `Run.error` is a string or null.
 - Reject: `{"ok": true}`; the run moves to `rejected` and `Run.error` holds the reason.
@@ -188,3 +189,17 @@ Replays all past steps on connect, then streams new ones. Event types:
 - `python -m evals.run --split dev|test [--seeds 101,102] [--model ...] [--limit N]` runs the full pipeline headless against database `ork_eval`. Approval is automatic and is recorded as `approved_by = "eval-harness"`. Writes `evals/results/<utc timestamp>-<split>-<model>.json`.
 - `python -m evals.baselines --split ...` runs the two deterministic baselines with the same scoring.
 - `make judge` runs both on the test split and prints the comparison table.
+
+## 9. Hard copy kinds and resolver rules (Dec 15)
+
+- New sandbox tables: `web_sessions(id, session_key, ip_address, user_agent, started_at)`, joined to
+  `analytics_events.session_key` without a foreign key; `newsletter_subscribers(id, email, list_name, subscribed_at)`,
+  addresses as typed at signup. Both carry a `COMMENT ON TABLE`, returned by `describe_table` as `comment`.
+- `run_select` resolves unqualified table names to the sandbox (transaction-local `search_path`).
+- Discovery rule `sweep_phone`: the subject's phone in any common format (`tools.phone_pattern`, `tools.sweep_regex`).
+- Discovery LLM goal now carries the subject's customer record, the derived keys, and the ids already recorded.
+- Resolver rules, in order after the table rules: a row holding the subject's mailbox (equal up to case and a `+tag`)
+  is a match; a row holding another customer's email is a decoy; a row whose key-like column (`*_key`, `*_ref`,
+  `*_token`) equals that column on a matched row is a match (repeated until nothing changes).
+- Resolver guard: an LLM `match` on a row that holds only emails other than the subject's is downgraded to
+  `uncertain` (trace kind `guardrail`).

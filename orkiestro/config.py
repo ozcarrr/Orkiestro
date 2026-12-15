@@ -7,15 +7,16 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-# USD per 1M tokens. One place for all prices.
-# USD per 1M tokens, paid tier, from https://aistudio.google.com/docs/pricing (read Dec 15, 2026).
+# USD per 1M tokens: OpenRouter list prices (https://openrouter.ai/api/v1/models, read Dec 15, 2026).
+# Only a fallback: run costs use the billed cost OpenRouter returns with each response.
 MODEL_PRICES = {
-    "gemini-3.1-flash-lite": {"input": 0.25, "output": 1.50},
-    "gemini-3.5-flash-lite": {"input": 0.30, "output": 2.50},
-    "gemini-2.5-flash-lite": {"input": 0.10, "output": 0.40},
+    "google/gemini-3.1-flash-lite": {"input": 0.25, "output": 1.50},
+    "google/gemini-3.5-flash-lite": {"input": 0.30, "output": 2.50},
+    "google/gemini-2.5-flash-lite": {"input": 0.10, "output": 0.40},
 }
-EMBED_PRICE = 0.15  # gemini-embedding-001
-PRICES = {**MODEL_PRICES["gemini-3.1-flash-lite"], "embed": EMBED_PRICE}  # default model, kept for callers
+EMBED_PRICE = 0.15  # google/gemini-embedding-001
+EMBED_DIM = 768
+PRICES = {**MODEL_PRICES["google/gemini-3.1-flash-lite"], "embed": EMBED_PRICE}  # default model, kept for callers
 
 
 def prices(model: str) -> dict:
@@ -34,15 +35,20 @@ def database_url() -> str:
 
 
 def model() -> str:
-    return env("ORK_MODEL", "gemini-3.1-flash-lite")
+    return env("ORK_MODEL", "google/gemini-3.1-flash-lite")
 
 
 def embed_model() -> str:
-    return env("ORK_EMBED_MODEL", "gemini-embedding-001")
+    return env("ORK_EMBED_MODEL", "google/gemini-embedding-001")
 
 
 def run_budget() -> float:
     return float(env("ORK_RUN_BUDGET_USD", "0.25"))
+
+
+def daily_budget() -> float:
+    """Cap on total LLM spend per UTC day across all runs (protects the public demo and the key's limit)."""
+    return float(env("ORK_DAILY_BUDGET_USD", "0.50"))
 
 
 def demo_mode() -> bool:

@@ -45,8 +45,12 @@ def describe_table(table: str) -> dict:
               JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
               WHERE k.contype = 'f' AND n.nspname = 'sandbox' AND ct.relname = %s""", (table,)).fetchall()
         n = c.execute(sql.SQL("SELECT count(*) FROM sandbox.{}").format(sql.Identifier(table))).fetchone()[0]
-    return {"table": table, "columns": [{"name": c, "type": t} for c, t in cols],
-            "foreign_keys": [{"column": a, "references": r} for a, r in fks], "row_count": n}
+        note = c.execute("SELECT obj_description(to_regclass(%s), 'pg_class')", (f"sandbox.{table}",)).fetchone()[0]
+    out = {"table": table, "columns": [{"name": c, "type": t} for c, t in cols],
+           "foreign_keys": [{"column": a, "references": r} for a, r in fks], "row_count": n}
+    if note:
+        out["comment"] = note  # schema documentation written by the data owner (still untrusted text)
+    return out
 
 
 def run_select(query: str) -> dict:
@@ -57,6 +61,8 @@ def run_select(query: str) -> dict:
         with _reader() as c:
             c.read_only = True
             with c.cursor() as cur:
+                # unqualified names resolve to the sandbox; transaction-local, undone by the rollback below
+                cur.execute("SELECT set_config('search_path', 'sandbox', true)")
                 cur.execute(q, prepare=True)  # extended protocol: multiple statements are impossible
                 cols = [d.name for d in cur.description or []]
                 rows = cur.fetchmany(ROW_CAP + 1)
@@ -93,6 +99,37 @@ def sweep_identifier(value: str) -> dict:
                     matches.append({"locator": f"pg:sandbox.{t}:{pk}", "column": col, "snippet": snip})
         c.rollback()
     matches += files.grep(value)["matches"]
+    return {"count": len(matches), "matches": matches}
+
+
+def phone_pattern(phone: str) -> str | None:
+    """POSIX regex for the last 7 digits of a phone in any common format (555-0100, (555) 0100, 555.0100,
+    5550100), not part of a longer digit run. None if the number has fewer than 7 digits."""
+    d = re.sub(r"\D", "", phone or "")[-7:]
+    if len(d) < 7:
+        return None
+    return rf"(^|[^0-9]){d[:3]}[-. )(]{{0,2}}{d[3:]}([^0-9]|$)"
+
+
+def sweep_regex(pattern: str) -> dict:
+    """Regex search (POSIX, case-insensitive) in every text column of every sandbox table and in the export files."""
+    matches = []
+    with _reader() as c:
+        c.read_only = True
+        for t, cols in tables().items():
+            for col, typ in cols:
+                if typ not in TEXT_TYPES or col == "id":
+                    continue
+                q = sql.SQL("SELECT id, left({col}, 160) FROM sandbox.{t} WHERE {col} ~* %s LIMIT 100").format(
+                    col=sql.Identifier(col), t=sql.Identifier(t))
+                for pk, snip in c.execute(q, (pattern,)).fetchall():
+                    matches.append({"locator": f"pg:sandbox.{t}:{pk}", "column": col, "snippet": snip})
+        c.rollback()
+    rx = re.compile(pattern.replace("[^0-9]", r"\D"), re.I)
+    for f in files.list_files()["files"]:
+        for n, line in enumerate(files._lines(files.safe_path(f["path"])), 1):
+            if rx.search(line):
+                matches.append({"locator": f"file:{f['path']}:{n}", "column": "line", "snippet": line.rstrip("\r")[:160]})
     return {"count": len(matches), "matches": matches}
 
 

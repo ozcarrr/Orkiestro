@@ -1,4 +1,4 @@
-"""Embeddings: Gemini (disk-cached by sha256 of text) or deterministic fake vectors."""
+"""Embeddings: google/gemini-embedding-001 via OpenRouter (disk-cached by sha256 of text) or deterministic fake vectors."""
 import hashlib
 import json
 import math
@@ -9,8 +9,9 @@ import time
 from pathlib import Path
 
 DIM = 768
-CACHE_DIR = Path(__file__).resolve().parent.parent / "var" / "embed_cache"
-MODEL = "gemini-embedding-001"
+MODEL = "google/gemini-embedding-001"
+# Cache namespaced by provider, model and dimension so vectors from different sources never mix.
+CACHE_DIR = Path(__file__).resolve().parent.parent / "var" / "embed_cache" / "openrouter-gemini-embedding-001-768"
 
 
 def _sha(text):
@@ -27,38 +28,23 @@ def fake_vector(text):
     return _normalize([rng.gauss(0, 1) for _ in range(DIM)])
 
 
-RATE_PER_MIN = 90   # the free tier allows 100 embedded texts per minute; stay below it
-_sent = []          # (monotonic time, n) of recent calls
+def _api_batch(batch, max_tries=6):
+    import httpx
 
-
-def _throttle(n):
-    while True:
-        now = time.monotonic()
-        _sent[:] = [(t, k) for t, k in _sent if now - t < 60]
-        if sum(k for _, k in _sent) + n <= RATE_PER_MIN:
-            _sent.append((now, n))
-            return
-        time.sleep(max(0.5, 60 - (now - _sent[0][0]) + 0.5))
-
-
-def _gemini_batch(client, types, batch, max_tries=8):
-    from google.genai import errors
+    from orkiestro import llm, openrouter
     delay = 2.0
     for attempt in range(max_tries):
-        _throttle(len(batch))
         try:
-            res = client.models.embed_content(
-                model=MODEL, contents=batch,
-                config=types.EmbedContentConfig(output_dimensionality=DIM))
-            return [list(e.values) for e in res.embeddings]
-        except errors.APIError as e:
-            code = getattr(e, "code", 0) or 0
-            if code == 429 and "per day" in str(e):
-                raise RuntimeError("Gemini embedding daily quota exhausted (free tier); retry after it resets "
-                                   "or enable billing on the API key's project") from e
-            if (code == 429 or code >= 500) and attempt < max_tries - 1:
+            res = openrouter.embed(batch, 60, model=MODEL, dimensions=DIM)
+            rows = sorted(res["data"], key=lambda d: d.get("index", 0))
+            return [llm.normalize(d["embedding"], DIM) for d in rows]
+        except (openrouter.APIError, httpx.HTTPError, OSError) as e:
+            status = getattr(e, "status", 0)
+            if status == 402:
+                raise RuntimeError("OpenRouter key has no credit left or hit its usage limit") from e
+            if (status in (0, 408, 429) or status >= 500) and attempt < max_tries - 1:
                 time.sleep(delay)
-                delay = min(delay * 2, 60)
+                delay = min(delay * 2, 30)
                 continue
             raise
 
@@ -67,7 +53,7 @@ def embed_texts(texts, mode):
     """Return a list of 768-dim unit vectors, one per text."""
     if mode == "fake":
         return [fake_vector(t) for t in texts]
-    if mode != "gemini":
+    if mode not in ("gemini", "api"):  # "gemini" kept as an alias: the model is still Gemini, served via OpenRouter
         raise ValueError(f"unknown embed mode {mode!r}")
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     out = {}
@@ -79,15 +65,10 @@ def embed_texts(texts, mode):
         else:
             missing.append(t)
     if missing:
-        from dotenv import load_dotenv
-        from google import genai
-        from google.genai import types
-        load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-        client = genai.Client(http_options=types.HttpOptions(timeout=60000))
         for i in range(0, len(missing), 50):
             batch = missing[i:i + 50]
-            print(f"embedding {i + len(batch)}/{len(missing)} new texts (rate limited)", file=sys.stderr, flush=True)
-            vecs = _gemini_batch(client, types, batch)
+            print(f"embedding {i + len(batch)}/{len(missing)} new texts", file=sys.stderr, flush=True)
+            vecs = _api_batch(batch)
             for t, v in zip(batch, vecs):
                 v = _normalize(v)
                 out[t] = v

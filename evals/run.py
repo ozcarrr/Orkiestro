@@ -82,9 +82,9 @@ def _count_by(items, key):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m evals.run")
     common.add_args(ap)
-    ap.add_argument("--model", help="Gemini model id (default: ORK_MODEL or gemini-3.1-flash-lite)")
-    ap.add_argument("--embed", choices=["gemini", "fake"], default="gemini",
-                    help="embeddings for the generated doc_chunks (default gemini; fake only for harness smoke tests)")
+    ap.add_argument("--model", help="OpenRouter model id (default: ORK_MODEL or google/gemini-3.1-flash-lite)")
+    ap.add_argument("--embed", choices=["api", "gemini", "fake"], default="api",
+                    help="embeddings for the generated doc_chunks (default api = OpenRouter; fake only for harness smoke tests)")
     a = ap.parse_args(argv)
     seeds = common.resolve_seeds(a)
     common.setup_env()

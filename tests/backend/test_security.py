@@ -53,6 +53,12 @@ def test_run_select_guards(sandbox):
     assert len(out["rows"]) == 200 and out["truncated"]
     assert "error" in tools.run_select("select * from orkiestro.runs")
     assert "error" in tools.run_select("select * from nope")
+    # unqualified names resolve to the sandbox, and the setting does not leak to the next use of the connection
+    assert tools.run_select("select count(*) from customers")["rows"][0][0] >= 1
+    assert "error" in tools.run_select("select * from runs")
+    from orkiestro import db
+    with db.pool("reader").connection() as c:
+        assert c.execute("select current_setting('search_path')").fetchone()[0] != "sandbox"
 
 
 def test_sweep_and_vector(sandbox):

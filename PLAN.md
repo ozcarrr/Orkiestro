@@ -40,7 +40,7 @@ The overview page lists "Real-World Utility & Scalability (25%)" twice (page typ
 
 ## Decisions needing Oscar
 
-- Any paid service beyond Gemini via Google AI Studio (approved Dec 15, paid with student credits)
+- Any paid service beyond OpenRouter (approved Dec 15; Oscar's key, $5 usage limit)
 - Deleting files
 - Architecture changes after Phase 2
 
@@ -74,6 +74,36 @@ Known gaps (Phase 4 backlog, in priority order):
 
 ## Phase 4 status (Dec 15, in progress)
 
+Test set frozen Dec 15, 2026, before any prompt tuning for the new kinds: `evals.common.generator_sha256()` =
+`b6ae84424ba234c2e961c758deb7181813e59430f34a2c35ccbf3513ca7b290e`. Every eval result records this hash; any
+generator change after this date must be listed here. Prompt tuning uses dev seeds 1-20 and seed 0 only; the test
+split (101-150) is run once, for the final numbers.
+
+LLM provider moved to OpenRouter on Dec 15 (same Gemini models). Seed 0 live on OpenRouter before the hard kinds:
+35/35, 26 s to approval, $0.0086, 0 retries.
+
+Hard copy kinds added Dec 15 (approved by Oscar): `mention_by_phone` (contact-form ticket with only a reformatted
+phone number; a second one carries the same-name decoy's phone and must not be touched), `variant_email_copy`
+(newsletter row with a +tag sub-address), `session_copy` (web_sessions reachable only through
+analytics_events.session_key). With the unchanged prompt, seed 0 scored 35/42: all 7 new copies missed, and the prover
+did not flag them either.
+
+Fixes after the freeze (dev seeds and seed 0 only; the generator is unchanged since the freeze):
+- `run_select` did not resolve unqualified table names; every unqualified query failed. Fixed (search_path).
+- Discovery goal now carries the subject's record, derived keys and already-recorded ids; deterministic phone sweep
+  in any format.
+- Resolver: a dev run matched the email-near-miss decoy's newsletter row ("typo matches subject email"), a
+  wrongful action. Added mailbox rules and a guard that vetoes LLM matches on rows holding a different email.
+- Resolver: sessions found by the LLM were left uncertain (the row alone has no identifier). Added the shared-key rule.
+
+Dev seeds 1-5 after the fixes (live, OpenRouter, real embeddings, 2026-12-15 results file
+`evals/results/20261215T182438Z-dev-google_gemini-3.1-flash-lite.json`): 215/215 planted actioned, 0 decoys,
+0 extra actions, 0 injections actioned, p50 43.6 s to approval, mean $0.0182 per run. The LLM adds about 4 copies per
+seed (sessions, newsletter variant) that no rule finds. Baselines on the same seeds: grep 67/215 and a decoy touched in
+5/5 seeds; FK traversal 60/215, 0 decoys. Neither finds any of the three new kinds.
+
+OpenRouter spend so far: about $0.30 of the $5 limit.
+
 Done and verified by the orchestrator (99 tests pass with `make test`):
 - Export files handled end to end (approval-checked file edits, stable line numbers); Ed25519-signed report with `python -m orkiestro.verify`; 12 s per-call LLM timeout; hit provenance (rules / llm / prover); non-blocking demo seeding for Render.
 - UI: provenance badges, export-file group, VETOED/BLOCKED, in-browser signature check; headless-browser flow passes. Screenshots so far are of the mock server and must not be used as results.
@@ -90,5 +120,5 @@ Open:
 
 ## Waiting for Oscar
 
-- Deploy to Render: needs your Render account, `GEMINI_API_KEY` set in the Render dashboard, and the free database (safe to create from Dec 15: expires Jan 14, after judging). Blueprint is ready in `render.yaml`. Unknown: whether Render's free Postgres allows `CREATE ROLE` (needed for the read-only agent role); fallback Neon free.
+- Deploy to Render: needs your Render account, `OPENROUTER_API_KEY` set in the Render dashboard, and the free database (safe to create from Dec 15: expires Jan 14, after judging). Blueprint is ready in `render.yaml`. Unknown: whether Render's free Postgres allows `CREATE ROLE` (needed for the read-only agent role); fallback Neon free.
 - Review and commit everything (nothing is committed).

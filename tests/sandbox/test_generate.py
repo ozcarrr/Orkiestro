@@ -109,7 +109,7 @@ def test_planted_structure(build, seed):
     city = conn.execute("SELECT city FROM sandbox.customers WHERE id=%s", (m["subject"]["customer_id"],)).fetchone()[0]
     assert email is None and ids["name"] in body and city in body
     # every chunk of a subject ticket is planted, and only those
-    subj_tickets = {int(l.split(":")[2]) for k in ("direct", "mention_by_order_number", "mention_by_name")
+    subj_tickets = {int(l.split(":")[2]) for k in ("direct", "mention_by_order_number", "mention_by_name", "mention_by_phone")
                     for l in kinds[k] if "support_tickets" in l}
     chunk_ids = {int(l.split(":")[2]) for l in kinds["lineage_chunk"]}
     db_chunks = {r[0] for r in conn.execute("SELECT id FROM sandbox.doc_chunks WHERE source_ticket_id = ANY(%s)",
@@ -121,6 +121,25 @@ def test_planted_structure(build, seed):
                             (int(l.split(":")[2]),)).fetchone()
         assert h == ids["sha"] or r == ids["ref"]
         assert h in (None, ids["sha"]) and r in (None, ids["ref"])
+    # hard kinds: reachable only by reasoning over the schema, never by an exact-string sweep
+    phone_digits = "".join(ch for ch in m["subject"]["phone"] if ch.isdigit())[-7:]
+    assert len(kinds["mention_by_phone"]) == 1
+    tid = int(kinds["mention_by_phone"][0].split(":")[2])
+    email, body = conn.execute("SELECT customer_email, body FROM sandbox.support_tickets WHERE id=%s", (tid,)).fetchone()
+    assert email is None and m["subject"]["phone"] not in body and ids["name"] not in body
+    assert phone_digits in "".join(ch for ch in body if ch.isdigit())
+    assert not any(o in body for o in ids["orders"])
+    assert len(kinds["variant_email_copy"]) == 1
+    nid = int(kinds["variant_email_copy"][0].split(":")[2])
+    nl_email = conn.execute("SELECT email FROM sandbox.newsletter_subscribers WHERE id=%s", (nid,)).fetchone()[0]
+    local, dom = ids["email"].split("@")
+    assert nl_email.startswith(local + "+") and nl_email.endswith("@" + dom) and ids["email"] not in nl_email
+    sess = {int(l.split(":")[2]) for l in kinds["session_copy"]}
+    via_events = {r[0] for r in conn.execute(
+        "SELECT s.id FROM sandbox.web_sessions s JOIN sandbox.analytics_events e USING (session_key) "
+        "WHERE e.email_sha256 = %s OR e.customer_ref = %s", (ids["sha"], ids["ref"]))}
+    assert sess and sess == via_events
+    assert conn.execute("SELECT count(*) FROM sandbox.analytics_events WHERE session_key IS NULL").fetchone()[0] == 0
     assert conn.execute("SELECT table_name, reason, retain_years FROM sandbox.legal_holds").fetchall() == \
         [("sandbox.invoices", "tax records", 6)]
     # manifest is not in the exports dir or database

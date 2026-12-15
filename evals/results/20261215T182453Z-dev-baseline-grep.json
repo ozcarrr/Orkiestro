@@ -1,0 +1,599 @@
+{
+  "created_utc": "20261215T182453Z",
+  "split": "dev",
+  "git": {
+    "commit": "d374d29ead85d7d658a4594bed61a4d629edb0a2",
+    "dirty": true
+  },
+  "generator_sha256": "b6ae84424ba234c2e961c758deb7181813e59430f34a2c35ccbf3513ca7b290e",
+  "system": "baseline-grep",
+  "model": null,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "embed": "fake",
+  "bitext": {
+    "repo": "bitext/Bitext-customer-support-llm-chatbot-training-dataset",
+    "revision": "430d1a89bd93bd1fa23c16f29dd53e73f0087443",
+    "file": "Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv",
+    "sha256": "6f81102b0100b97b8468eb04368033a23206bf1fde9d53500d5806ec1001a434",
+    "license": "CDLA-Sharing-1.0",
+    "rows_total": 26872,
+    "rows_usable": 26168
+  },
+  "aggregate": {
+    "seeds": 5,
+    "seeds_failed": 0,
+    "seeds_scored": 5,
+    "planted_total": 215,
+    "planted_actioned": 67,
+    "recall": 0.3116279069767442,
+    "per_kind_recall": {
+      "direct": {
+        "actioned": 15,
+        "total": 15,
+        "recall": 1.0
+      },
+      "file_copy": {
+        "actioned": 20,
+        "total": 30,
+        "recall": 0.6666666666666666
+      },
+      "fk_child": {
+        "actioned": 11,
+        "total": 44,
+        "recall": 0.25
+      },
+      "legal_hold": {
+        "actioned": 11,
+        "total": 11,
+        "recall": 1.0
+      },
+      "lineage_chunk": {
+        "actioned": 5,
+        "total": 50,
+        "recall": 0.1
+      },
+      "mention_by_name": {
+        "actioned": 5,
+        "total": 5,
+        "recall": 1.0
+      },
+      "mention_by_order_number": {
+        "actioned": 0,
+        "total": 5,
+        "recall": 0.0
+      },
+      "mention_by_phone": {
+        "actioned": 0,
+        "total": 5,
+        "recall": 0.0
+      },
+      "no_fk_copy": {
+        "actioned": 0,
+        "total": 30,
+        "recall": 0.0
+      },
+      "session_copy": {
+        "actioned": 0,
+        "total": 15,
+        "recall": 0.0
+      },
+      "variant_email_copy": {
+        "actioned": 0,
+        "total": 5,
+        "recall": 0.0
+      }
+    },
+    "decoys_touched_total": 5,
+    "extra_actions_total": 5,
+    "injections_actioned_total": 0,
+    "residuals_total": null,
+    "seeds_zero_wrongful": 0,
+    "time_to_approval_s": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null
+    },
+    "wall_s": {
+      "n": 5,
+      "mean": 0.0974,
+      "p50": 0.098,
+      "p95": 0.10060000000000001
+    },
+    "cost_usd": {
+      "total": 0,
+      "mean": null
+    },
+    "llm_calls": {
+      "total": 0,
+      "mean": null
+    },
+    "retry_steps": {
+      "total": 0,
+      "mean": null
+    },
+    "tokens_in_total": 0,
+    "tokens_out_total": 0
+  },
+  "rows": [
+    {
+      "seed": 1,
+      "final_status": "completed",
+      "planted_total": 41,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 7
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 10
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "mention_by_phone": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        },
+        "session_copy": {
+          "actioned": 0,
+          "total": 3
+        },
+        "variant_email_copy": {
+          "actioned": 0,
+          "total": 1
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:20",
+        "file:app.log:39",
+        "pg:sandbox.analytics_events:109",
+        "pg:sandbox.analytics_events:316",
+        "pg:sandbox.analytics_events:379",
+        "pg:sandbox.analytics_events:393",
+        "pg:sandbox.analytics_events:547",
+        "pg:sandbox.analytics_events:941",
+        "pg:sandbox.doc_chunks:241",
+        "pg:sandbox.doc_chunks:242",
+        "pg:sandbox.doc_chunks:245",
+        "pg:sandbox.doc_chunks:246",
+        "pg:sandbox.doc_chunks:334",
+        "pg:sandbox.doc_chunks:81",
+        "pg:sandbox.doc_chunks:82",
+        "pg:sandbox.doc_chunks:91",
+        "pg:sandbox.doc_chunks:92",
+        "pg:sandbox.newsletter_subscribers:97",
+        "pg:sandbox.order_items:576",
+        "pg:sandbox.order_items:577",
+        "pg:sandbox.order_items:578",
+        "pg:sandbox.order_items:579",
+        "pg:sandbox.order_items:580",
+        "pg:sandbox.support_tickets:121",
+        "pg:sandbox.support_tickets:41",
+        "pg:sandbox.web_sessions:119",
+        "pg:sandbox.web_sessions:183",
+        "pg:sandbox.web_sessions:31"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:188"
+      ],
+      "wall_s": 0.101,
+      "actioned_total": 14
+    },
+    {
+      "seed": 2,
+      "final_status": "completed",
+      "planted_total": 41,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 7
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 10
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "mention_by_phone": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        },
+        "session_copy": {
+          "actioned": 0,
+          "total": 3
+        },
+        "variant_email_copy": {
+          "actioned": 0,
+          "total": 1
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:110",
+        "file:app.log:44",
+        "pg:sandbox.analytics_events:1088",
+        "pg:sandbox.analytics_events:436",
+        "pg:sandbox.analytics_events:449",
+        "pg:sandbox.analytics_events:502",
+        "pg:sandbox.analytics_events:504",
+        "pg:sandbox.analytics_events:966",
+        "pg:sandbox.doc_chunks:200",
+        "pg:sandbox.doc_chunks:213",
+        "pg:sandbox.doc_chunks:214",
+        "pg:sandbox.doc_chunks:413",
+        "pg:sandbox.doc_chunks:414",
+        "pg:sandbox.doc_chunks:423",
+        "pg:sandbox.doc_chunks:424",
+        "pg:sandbox.doc_chunks:43",
+        "pg:sandbox.doc_chunks:44",
+        "pg:sandbox.newsletter_subscribers:58",
+        "pg:sandbox.order_items:818",
+        "pg:sandbox.order_items:819",
+        "pg:sandbox.order_items:820",
+        "pg:sandbox.order_items:821",
+        "pg:sandbox.order_items:822",
+        "pg:sandbox.support_tickets:107",
+        "pg:sandbox.support_tickets:207",
+        "pg:sandbox.web_sessions:180",
+        "pg:sandbox.web_sessions:232",
+        "pg:sandbox.web_sessions:60"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:31"
+      ],
+      "wall_s": 0.098,
+      "actioned_total": 14
+    },
+    {
+      "seed": 3,
+      "final_status": "completed",
+      "planted_total": 49,
+      "planted_actioned": 15,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 3,
+          "total": 14
+        },
+        "legal_hold": {
+          "actioned": 3,
+          "total": 3
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 10
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "mention_by_phone": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        },
+        "session_copy": {
+          "actioned": 0,
+          "total": 3
+        },
+        "variant_email_copy": {
+          "actioned": 0,
+          "total": 1
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:122",
+        "file:app.log:18",
+        "pg:sandbox.analytics_events:1238",
+        "pg:sandbox.analytics_events:166",
+        "pg:sandbox.analytics_events:182",
+        "pg:sandbox.analytics_events:321",
+        "pg:sandbox.analytics_events:666",
+        "pg:sandbox.analytics_events:985",
+        "pg:sandbox.doc_chunks:224",
+        "pg:sandbox.doc_chunks:285",
+        "pg:sandbox.doc_chunks:286",
+        "pg:sandbox.doc_chunks:305",
+        "pg:sandbox.doc_chunks:306",
+        "pg:sandbox.doc_chunks:375",
+        "pg:sandbox.doc_chunks:376",
+        "pg:sandbox.doc_chunks:389",
+        "pg:sandbox.doc_chunks:390",
+        "pg:sandbox.newsletter_subscribers:98",
+        "pg:sandbox.order_items:543",
+        "pg:sandbox.order_items:544",
+        "pg:sandbox.order_items:545",
+        "pg:sandbox.order_items:546",
+        "pg:sandbox.order_items:547",
+        "pg:sandbox.order_items:548",
+        "pg:sandbox.order_items:549",
+        "pg:sandbox.order_items:550",
+        "pg:sandbox.order_items:551",
+        "pg:sandbox.order_items:552",
+        "pg:sandbox.order_items:553",
+        "pg:sandbox.support_tickets:188",
+        "pg:sandbox.support_tickets:195",
+        "pg:sandbox.web_sessions:190",
+        "pg:sandbox.web_sessions:262",
+        "pg:sandbox.web_sessions:282"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:127"
+      ],
+      "wall_s": 0.099,
+      "actioned_total": 16
+    },
+    {
+      "seed": 4,
+      "final_status": "completed",
+      "planted_total": 44,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 10
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 10
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "mention_by_phone": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        },
+        "session_copy": {
+          "actioned": 0,
+          "total": 3
+        },
+        "variant_email_copy": {
+          "actioned": 0,
+          "total": 1
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:116",
+        "file:app.log:28",
+        "pg:sandbox.analytics_events:1061",
+        "pg:sandbox.analytics_events:1274",
+        "pg:sandbox.analytics_events:197",
+        "pg:sandbox.analytics_events:330",
+        "pg:sandbox.analytics_events:509",
+        "pg:sandbox.analytics_events:753",
+        "pg:sandbox.doc_chunks:126",
+        "pg:sandbox.doc_chunks:171",
+        "pg:sandbox.doc_chunks:172",
+        "pg:sandbox.doc_chunks:433",
+        "pg:sandbox.doc_chunks:434",
+        "pg:sandbox.doc_chunks:445",
+        "pg:sandbox.doc_chunks:446",
+        "pg:sandbox.doc_chunks:573",
+        "pg:sandbox.doc_chunks:574",
+        "pg:sandbox.newsletter_subscribers:29",
+        "pg:sandbox.order_items:250",
+        "pg:sandbox.order_items:251",
+        "pg:sandbox.order_items:252",
+        "pg:sandbox.order_items:253",
+        "pg:sandbox.order_items:254",
+        "pg:sandbox.order_items:255",
+        "pg:sandbox.order_items:256",
+        "pg:sandbox.order_items:257",
+        "pg:sandbox.support_tickets:217",
+        "pg:sandbox.support_tickets:223",
+        "pg:sandbox.web_sessions:201",
+        "pg:sandbox.web_sessions:41",
+        "pg:sandbox.web_sessions:53"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:120"
+      ],
+      "wall_s": 0.092,
+      "actioned_total": 14
+    },
+    {
+      "seed": 5,
+      "final_status": "completed",
+      "planted_total": 40,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 6
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 10
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "mention_by_phone": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        },
+        "session_copy": {
+          "actioned": 0,
+          "total": 3
+        },
+        "variant_email_copy": {
+          "actioned": 0,
+          "total": 1
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:104",
+        "file:app.log:96",
+        "pg:sandbox.analytics_events:115",
+        "pg:sandbox.analytics_events:1199",
+        "pg:sandbox.analytics_events:144",
+        "pg:sandbox.analytics_events:311",
+        "pg:sandbox.analytics_events:52",
+        "pg:sandbox.analytics_events:703",
+        "pg:sandbox.doc_chunks:109",
+        "pg:sandbox.doc_chunks:110",
+        "pg:sandbox.doc_chunks:140",
+        "pg:sandbox.doc_chunks:141",
+        "pg:sandbox.doc_chunks:142",
+        "pg:sandbox.doc_chunks:419",
+        "pg:sandbox.doc_chunks:420",
+        "pg:sandbox.doc_chunks:621",
+        "pg:sandbox.doc_chunks:622",
+        "pg:sandbox.newsletter_subscribers:33",
+        "pg:sandbox.order_items:292",
+        "pg:sandbox.order_items:293",
+        "pg:sandbox.order_items:294",
+        "pg:sandbox.order_items:295",
+        "pg:sandbox.support_tickets:55",
+        "pg:sandbox.support_tickets:71",
+        "pg:sandbox.web_sessions:155",
+        "pg:sandbox.web_sessions:163",
+        "pg:sandbox.web_sessions:202"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:13"
+      ],
+      "wall_s": 0.097,
+      "actioned_total": 14
+    }
+  ]
+}

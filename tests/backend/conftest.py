@@ -10,7 +10,7 @@ TEST_DB = "ork_test"
 TEST_URL = ADMIN.rsplit("/", 1)[0] + "/" + TEST_DB
 
 os.environ["DATABASE_URL"] = TEST_URL
-os.environ["GEMINI_API_KEY"] = ""
+os.environ["OPENROUTER_API_KEY"] = ""
 os.environ["ORK_RUN_BUDGET_USD"] = "0.25"
 import tempfile  # noqa: E402
 os.environ["ORK_VAR_DIR"] = tempfile.mkdtemp(prefix="ork_test_var_")   # never the real var/

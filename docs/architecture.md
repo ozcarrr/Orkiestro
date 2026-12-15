@@ -43,7 +43,7 @@ flowchart LR
     X -.-> F
     W -. trace + ledger .-> O
     U -. SSE live trace .-> API
-    D & R & P -. google-genai .-> G[Gemini API]
+    D & R & P -. OpenRouter API .-> G[Gemini models]
 ```
 
 ## 3. Components
@@ -96,8 +96,8 @@ flowchart LR
 
 | Use | Model (dev and tests) | Price per 1M tokens (paid tier, Gemini pricing page, Dec 15) |
 |---|---|---|
-| All three LLM roles | `gemini-3.1-flash-lite` | $0.25 in / $1.50 out |
-| Embeddings | `gemini-embedding-001`, `output_dimensionality=768` | $0.15 in |
+| All three LLM roles | `google/gemini-3.1-flash-lite` via OpenRouter | $0.25 in / $1.50 out |
+| Embeddings | `google/gemini-embedding-001` via OpenRouter, 768 dims (truncated and renormalized if the provider returns more) | $0.15 in |
 
 - The model is one environment variable (`ORK_MODEL`). If the resolver's precision is too low on the dev split, we try a larger Flash model and report both. We do not decide that without numbers.
 - Rough estimate, to be replaced by measurement: about 15 LLM calls per request at about 4k tokens in and 500 out, so 60k in plus 7.5k out, which is about $0.03 per request. The UI and the eval report the measured cost from the token counts the API returns.
@@ -147,7 +147,7 @@ flowchart LR
 |---|---|
 | Language | Python 3.14 (local and Docker image) |
 | API and UI | FastAPI, Jinja2 templates, plain JS with Server-Sent Events for the live trace. No frontend build step |
-| LLM | `google-genai` SDK, plain function calling |
+| LLM | OpenRouter's OpenAI-compatible HTTP API via `httpx` (`orkiestro/openrouter.py`), plain function calling. Cost per call is the billed cost OpenRouter returns |
 | Database | Postgres 17 + pgvector; `psycopg` 3; schema as plain SQL files |
 | Signing | Ed25519 via `cryptography`; the public key is published in the README so anyone can verify a report |
 | Tests | pytest; Gemini calls replaced by recorded fixtures in unit tests; live calls only in the eval |

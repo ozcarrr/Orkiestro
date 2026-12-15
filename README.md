@@ -35,7 +35,7 @@ flowchart LR
     X -.-> F
     W -. trace + ledger .-> O
     U -. SSE live trace .-> API
-    D & R & P -. google-genai .-> G[Gemini API]
+    D & R & P -. OpenRouter API .-> G[Gemini models]
 ```
 
 Details: [docs/architecture.md](docs/architecture.md)
@@ -46,10 +46,10 @@ Working locally: Discovery, Resolver, Planner, human approval, Executor and Prov
 
 ## Quick start
 
-Requires Docker, Python 3.14 and a Google AI Studio API key.
+Requires Docker, Python 3.14 and an OpenRouter API key.
 
 ```
-cp .env.example .env        # then set GEMINI_API_KEY
+cp .env.example .env        # then set OPENROUTER_API_KEY
 make setup                  # virtualenv + dependencies
 make seed                   # local Postgres + demo dataset (fictional data)
 make dev                    # http://localhost:8000

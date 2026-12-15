@@ -126,20 +126,15 @@ def test_llm_timeout_cuts_off_hung_call(sandbox, make_run, monkeypatch):
     _, run = make_run()
     n = {"calls": 0}
 
-    class R:
-        usage_metadata = None
-        function_calls = None
-        text = "ok"
-
     class Slow(llm_mod.LLM):
-        def _call(self, contents, cfg):
+        def _call(self, req):
             n["calls"] += 1
             if n["calls"] <= 2:
-                time.sleep(5)        # a hung SDK call
-            return R()
+                time.sleep(5)        # a hung HTTP call
+            return {"usage": {}, "choices": [{"message": {"role": "assistant", "content": "ok"}}]}
     t0 = time.time()
-    r = Slow(run).generate("discovery", "t", "x", None)
-    assert r.text == "ok" and n["calls"] == 3 and time.time() - t0 < 3
+    r = Slow(run).generate("discovery", "t", {"messages": [{"role": "user", "content": "x"}]})
+    assert llm_mod.message_of(r)["content"] == "ok" and n["calls"] == 3 and time.time() - t0 < 3
     retries = q("select count(*) from orkiestro.trace_steps where run_id=%s and kind='retry' and summary like %s", run, "%TimeoutError%")
     assert retries[0][0] == 2
     assert config.llm_timeout() == 0.3

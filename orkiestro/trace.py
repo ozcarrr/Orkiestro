@@ -48,3 +48,10 @@ def set_status(run_id, status, round=None, error=None) -> None:
 def run_cost(run_id) -> float:
     with db.pool().connection() as c:
         return c.execute("SELECT cost_usd FROM orkiestro.runs WHERE run_id = %s", (run_id,)).fetchone()[0]
+
+
+def cost_today() -> float:
+    """Total LLM spend recorded since 00:00 UTC across all runs."""
+    with db.pool().connection() as c:
+        return float(c.execute("SELECT coalesce(sum(cost_usd), 0) FROM orkiestro.trace_steps "
+                               "WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'").fetchone()[0])
