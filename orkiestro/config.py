@@ -8,7 +8,21 @@ ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
 # USD per 1M tokens. One place for all prices.
-PRICES = {"input": 0.25, "output": 1.50, "embed": 0.15}
+# USD per 1M tokens, paid tier, from https://aistudio.google.com/docs/pricing (read Dec 15, 2026).
+MODEL_PRICES = {
+    "gemini-3.1-flash-lite": {"input": 0.25, "output": 1.50},
+    "gemini-3.5-flash-lite": {"input": 0.30, "output": 2.50},
+    "gemini-2.5-flash-lite": {"input": 0.10, "output": 0.40},
+}
+EMBED_PRICE = 0.15  # gemini-embedding-001
+PRICES = {**MODEL_PRICES["gemini-3.1-flash-lite"], "embed": EMBED_PRICE}  # default model, kept for callers
+
+
+def prices(model: str) -> dict:
+    """Price table for a model; unknown models raise so a cost is never silently wrong."""
+    if model not in MODEL_PRICES:
+        raise KeyError(f"no price for model {model!r}; add it to MODEL_PRICES")
+    return MODEL_PRICES[model]
 
 
 def env(name: str, default: str = "") -> str:
@@ -46,3 +60,7 @@ def reader_password() -> str:
 
 def executor_password() -> str:
     return env("ORK_EXECUTOR_PASSWORD", "ork_executor_dev")
+
+
+def llm_timeout() -> float:
+    return float(env("ORK_LLM_TIMEOUT_S", "12"))

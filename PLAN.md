@@ -46,7 +46,7 @@ The overview page lists "Real-World Utility & Scalability (25%)" twice (page typ
 
 ## Open questions
 
-- Hosting: Render free tier chosen Dec 15 ($0 budget). Create the free Postgres no earlier than Dec 18 (expires 30 days after creation; judging ends Jan 8). Confirm pgvector on first deploy; fallback Neon free.
+- Hosting: Render free tier chosen Dec 15 ($0 budget). Free Postgres expires 30 days after creation (+14 days grace): created Dec 15 it expires Jan 14, after judging (Jan 1-8) and the winners announcement (Jan 9). Confirm pgvector on first deploy; fallback Neon free.
 
 - /updates shows a post "Final call for submissions, only 3 days left" dated about Dec 4, which contradicts the Dec 31 deadline on the overview page. Likely a stale template post. The overview wins; optionally confirm with zyrelyx@gmail.com.
 - Project gallery is not published yet, so originality is checked against the market, not other entries.
@@ -72,7 +72,23 @@ Known gaps (Phase 4 backlog, in priority order):
 4. UI not yet checked in a real browser (only HTTP-level tests).
 5. Report which hits came from deterministic sweeps versus the LLM, so the README does not overclaim agent autonomy.
 
+## Phase 4 status (Dec 15, in progress)
+
+Done and verified by the orchestrator (99 tests pass with `make test`):
+- Export files handled end to end (approval-checked file edits, stable line numbers); Ed25519-signed report with `python -m orkiestro.verify`; 12 s per-call LLM timeout; hit provenance (rules / llm / prover); non-blocking demo seeding for Render.
+- UI: provenance badges, export-file group, VETOED/BLOCKED, in-browser signature check; headless-browser flow passes. Screenshots so far are of the mock server and must not be used as results.
+- Eval harness (`evals/`), two baselines, Bitext background text, 2 prompt-injection tickets per seed. Per-model price table.
+
+Dev numbers (seeds 1-5, fake sandbox embeddings because of the free-tier embedding quota; not for the README):
+- gemini-3.1-flash-lite: 180/180 planted actioned, 0 decoys touched, 0 extra actions, 0 injections actioned, p50 45.9 s to approval, $0.008 mean, 19 retries.
+- gemini-3.5-flash-lite: same accuracy, p50 89.3 s, 74 retries. gemini-2.5-flash-lite is no longer available to new users (404). Decision: keep gemini-3.1-flash-lite.
+- Baselines (deterministic; test split): grep 702/1817 = 38.6% recall and touches the same-name decoy in 50/50 seeds; foreign-key traversal 617/1817 = 34.0%, 0 decoys.
+
+Open:
+- All hits on seed 0 were found by deterministic rules; the Discovery LLM added none. Proposal to Oscar: add copy kinds exact search cannot find (descriptive ticket, differently keyed table, two-hop copy) before freezing the test set.
+- Test-split run of `evals.run` waits for: billing on the Gemini key (free tier allows 1000 embeddings/day, about 2 seeds/day) and the freeze commit.
+
 ## Waiting for Oscar
 
-- Deploy to Render: needs your Render account, `GEMINI_API_KEY` set in the Render dashboard, and the free database created on Dec 18 or later. Blueprint is ready in `render.yaml`. Unknown: whether Render's free Postgres allows `CREATE ROLE` (needed for the read-only agent role); fallback Neon free.
+- Deploy to Render: needs your Render account, `GEMINI_API_KEY` set in the Render dashboard, and the free database (safe to create from Dec 15: expires Jan 14, after judging). Blueprint is ready in `render.yaml`. Unknown: whether Render's free Postgres allows `CREATE ROLE` (needed for the read-only agent role); fallback Neon free.
 - Review and commit everything (nothing is committed).

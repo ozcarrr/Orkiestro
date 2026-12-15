@@ -15,7 +15,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
-from . import config, db, pipeline, worker
+from . import config, db, pipeline, signing, worker
 
 log = logging.getLogger("orkiestro.app")
 WEB = config.ROOT / "web"
@@ -45,11 +45,43 @@ def seed_demo(force=False) -> bool:
     return True
 
 
+SEED = {"state": "ready", "error": None}   # demo data: seeding | ready | failed
+RETRY_S = 120
+
+
+def _seed_background(retry_s=None):
+    """Seed in a background thread so the port binds at once. Never raises; one retry after RETRY_S."""
+    retry_s = RETRY_S if retry_s is None else retry_s
+    for attempt in (1, 2):
+        SEED.update(state="seeding", error=None)
+        try:
+            seed_demo()
+            SEED["state"] = "ready"
+            return
+        except Exception as e:  # noqa: BLE001
+            log.exception("demo seed failed (attempt %d)", attempt)
+            SEED.update(state="failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+            if attempt == 1:
+                time.sleep(retry_s)
+
+
+def _seed_gate():
+    if SEED["state"] == "seeding":
+        raise HTTPException(503, "demo data is being prepared, try again in a minute")
+    if SEED["state"] == "failed":
+        raise HTTPException(503, f"demo data failed to prepare: {SEED['error']}")
+
+
 @asynccontextmanager
 async def lifespan(app):
-    await asyncio.to_thread(db.migrate)
+    try:
+        await asyncio.to_thread(db.migrate)
+    except BaseException:
+        db.close_all()
+        raise
     if config.demo_mode():
-        await asyncio.to_thread(seed_demo)
+        SEED["state"] = "seeding"
+        threading.Thread(target=_seed_background, name="ork-seed", daemon=True).start()
     worker.start()
     yield
     worker.stop()
@@ -87,7 +119,7 @@ class Reject(BaseModel):
 
 @app.get("/healthz")
 def healthz():
-    return {"ok": True}
+    return {"ok": True, "demo_data": SEED["state"]}
 
 
 @app.get("/")
@@ -102,6 +134,7 @@ def run_page(request: Request, run_id: str):
 
 @app.post("/api/requests", status_code=201)
 def post_request(body: NewRequest):
+    _seed_gate()
     email = str(body.identifiers.get("email", "")).strip()
     if "@" not in email:
         raise HTTPException(422, "identifiers.email is required")
@@ -110,6 +143,11 @@ def post_request(body: NewRequest):
     ids = {k: str(v).strip() for k, v in body.identifiers.items() if v not in (None, "")}
     rid, run = pipeline.create_request(ids, body.regime)
     return {"request_id": rid, "run_id": run}
+
+
+@app.get("/api/public-key")
+def public_key():
+    return {"alg": "ed25519", "public_key": signing.public_key_b64()}
 
 
 @app.get("/api/requests")
@@ -205,6 +243,7 @@ def demo_reset():
     global _last_reset
     if not config.demo_mode():
         raise HTTPException(404, "demo mode is off")
+    _seed_gate()
     with _reset_lock:
         if time.time() - _last_reset < 60:
             raise HTTPException(429, "reset is limited to once per 60 s")

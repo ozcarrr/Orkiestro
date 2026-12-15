@@ -27,8 +27,132 @@ var Orkiestro = (function () {
       });
     });
   }
+  var PROV = { rules: "rule", llm: "agent", prover: "prover" };
+  function locLabel(it) {
+    var m = /^file:(.*):(\d+)$/.exec(it.locator);
+    return it.action === "redact_file_line" && m ? m[1] + " line " + m[2] : it.locator;
+  }
   function pill(status) { return el("span", "pill s-" + status, status); }
   function subjectOf(ids) { return (ids && (ids.full_name ? ids.full_name + " <" + ids.email + ">" : ids.email)) || ""; }
+
+  // ---------- signed report verification ----------
+  // JSON.parse would turn 1.0 into 1 and print 1e-05 as 0.00001, so numbers are kept as their raw
+  // source text. The server emits Python's float repr, which is exactly what the signer hashed.
+  function parseRaw(text) {
+    var i = 0;
+    function ws() { while (i < text.length && " \t\n\r".indexOf(text[i]) >= 0) i++; }
+    function val() {
+      ws();
+      var c = text[i];
+      if (c === "{") {
+        var o = {}; i++; ws();
+        if (text[i] === "}") { i++; return o; }
+        for (;;) {
+          ws(); var k = str(); ws(); i++;  // colon
+          o[k] = val(); ws();
+          if (text[i++] === "}") return o;
+        }
+      }
+      if (c === "[") {
+        var a = []; i++; ws();
+        if (text[i] === "]") { i++; return a; }
+        for (;;) { a.push(val()); ws(); if (text[i++] === "]") return a; }
+      }
+      if (c === '"') return str();
+      var m = /^-?\d+(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i, i + 40));
+      if (m) { i += m[0].length; return { raw: m[0] }; }
+      var w = /^(true|false|null)/.exec(text.slice(i, i + 5));
+      if (!w) throw new Error("bad JSON at " + i);
+      i += w[0].length;
+      return w[0] === "true" ? true : (w[0] === "false" ? false : null);
+    }
+    function str() {
+      var st = i; i++;
+      while (text[i] !== '"') i += text[i] === "\\" ? 2 : 1;
+      i++;
+      return JSON.parse(text.slice(st, i));
+    }
+    return val();
+  }
+  // Same output as Python json.dumps(v, sort_keys=True, separators=(",", ":")) with ensure_ascii.
+  var SHORT = { 8: "\\b", 9: "\\t", 10: "\\n", 12: "\\f", 13: "\\r", 34: '\\"', 92: "\\\\" };
+  function pyStr(s) {
+    var out = '"';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (SHORT[c]) out += SHORT[c];
+      else if (c < 32 || c > 126) out += "\\u" + ("0000" + c.toString(16)).slice(-4);
+      else out += s[i];
+    }
+    return out + '"';
+  }
+  function codepointCmp(a, b) {
+    var x = Array.from(a), y = Array.from(b);
+    for (var i = 0; i < Math.min(x.length, y.length); i++) {
+      var d = x[i].codePointAt(0) - y[i].codePointAt(0);
+      if (d) return d;
+    }
+    return x.length - y.length;
+  }
+  function canon(v, skipKey) {
+    if (v === null) return "null";
+    if (v === true || v === false) return String(v);
+    if (typeof v === "string") return pyStr(v);
+    if (Array.isArray(v)) return "[" + v.map(function (x) { return canon(x); }).join(",") + "]";
+    if (v.raw !== undefined) return v.raw;
+    return "{" + Object.keys(v).filter(function (k) { return k !== skipKey; }).sort(codepointCmp)
+      .map(function (k) { return pyStr(k) + ":" + canon(v[k]); }).join(",") + "}";
+  }
+  function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  function hex(buf) { return Array.from(new Uint8Array(buf)).map(function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function verifyReport(report) {
+    var sig = report.signature;
+    var data = new TextEncoder().encode(canon(report, "signature"));
+    return crypto.subtle.digest("SHA-256", data).then(function (d) {
+      if (hex(d) !== sig.signed_sha256) return false;
+      return crypto.subtle.importKey("raw", b64(sig.public_key), { name: "Ed25519" }, false, ["verify"])
+        .then(function (k) { return crypto.subtle.verify({ name: "Ed25519" }, k, b64(sig.signature), data); });
+    });
+  }
+  function signaturePanel(r, runId) {
+    var sg = r.signature, box = el("div", "sigpanel");
+    var fp = el("span", "mono", "...");
+    box.appendChild(el("h3", null, "Signed report"));
+    box.appendChild(el("div", "small", null, el("span", "label", "algorithm  "), el("span", "mono", sg.alg)));
+    box.appendChild(el("div", "small", null, el("span", "label", "public key sha256  "), fp));
+    box.appendChild(el("div", "small", null, el("span", "label", "signed_sha256  "), el("span", "mono wrap", sg.signed_sha256)));
+    if (window.crypto && crypto.subtle) {
+      crypto.subtle.digest("SHA-256", b64(sg.public_key)).then(function (d) { fp.textContent = hex(d).slice(0, 16); });
+    }
+    var res = el("div", "sig-result");
+    res.id = "sig-result";
+    var vb = el("button", "primary", "Verify in browser"); vb.id = "verify-btn";
+    var db = el("button", null, "Download report JSON"); db.id = "download-btn";
+    vb.addEventListener("click", function () {
+      res.className = "sig-result"; res.textContent = "verifying...";
+      fetch("/api/runs/" + encodeURIComponent(r.run_id)).then(function (x) { return x.text(); }).then(function (t) {
+        var rep = parseRaw(t).report;
+        return verifyReport(rep);
+      }).then(function (ok) {
+        res.className = "sig-result " + (ok ? "ok" : "bad");
+        res.textContent = ok ? "Signature valid" : "Signature INVALID";
+      }).catch(function (e) {
+        res.className = "sig-result";
+        res.textContent = (e && e.name === "NotSupportedError") || !(window.crypto && crypto.subtle)
+          ? "Browser cannot verify; use python -m orkiestro.verify" : "Verification error: " + e.message;
+      });
+    });
+    db.addEventListener("click", function () {
+      fetch("/api/runs/" + encodeURIComponent(r.run_id)).then(function (x) { return x.text(); }).then(function (t) {
+        var blob = new Blob([canon(parseRaw(t).report)], { type: "application/json" });
+        var a = el("a"); a.href = URL.createObjectURL(blob); a.download = "report-" + r.run_id + ".json";
+        document.body.appendChild(a); a.click(); a.remove();
+      });
+    });
+    box.appendChild(el("div", "row", null, vb, db));
+    box.appendChild(res);
+    return box;
+  }
 
   // ---------- index ----------
   function initIndex() {
@@ -94,7 +218,8 @@ var Orkiestro = (function () {
       var head = el("div", "step-head");
       head.appendChild(el("span", "seq mono", s.seq));
       head.appendChild(el("span", "agent", s.agent));
-      head.appendChild(el("span", "badge b-" + s.kind, s.kind === "guardrail" ? "BLOCKED" : s.kind));
+      var veto = s.kind === "guardrail" && String(s.summary).indexOf("veto:") === 0;
+      head.appendChild(el("span", "badge b-" + s.kind + (veto ? " b-veto" : ""), s.kind === "guardrail" ? (veto ? "VETOED" : "BLOCKED") : s.kind));
       head.appendChild(el("span", "summary", s.summary));
       var m = [];
       if (s.tokens_in || s.tokens_out) m.push(s.tokens_in + "/" + s.tokens_out + " tok");
@@ -147,6 +272,7 @@ var Orkiestro = (function () {
       var r = el("div", "hit h-" + (h.verdict || "none"));
       r.appendChild(el("div", "hit-top", null, el("span", "mono loc", h.locator),
         el("span", "conf mono", h.confidence != null ? Math.round(h.confidence * 100) + "%" : ""),
+        el("span", "prov p-" + (h.found_by || "none"), PROV[h.found_by] || ""),
         el("span", "by", h.decided_by || "")));
       r.appendChild(el("div", "mono small", "path: " + h.path + "   value: " + h.matched_value));
       if (h.verdict === "uncertain") r.appendChild(el("div", "flag", "Uncertain: needs human review"));
@@ -157,14 +283,17 @@ var Orkiestro = (function () {
       var box = $("hits"); clear(box);
       var hits = run.hits || [];
       if (!hits.length) { box.appendChild(el("div", "muted", "No hits yet")); return; }
-      var stores = {}, decoys = [];
+      var stores = {}, decoys = [], cnt = { rules: 0, llm: 0, prover: 0 };
+      hits.forEach(function (h) { if (cnt[h.found_by] !== undefined) cnt[h.found_by]++; });
+      box.appendChild(el("div", "prov-sum", cnt.rules + " found by deterministic sweeps, " + cnt.llm +
+        " by the Discovery agent" + (cnt.prover ? ", " + cnt.prover + " by the Prover" : "")));
       hits.forEach(function (h) {
         if (h.verdict === "decoy") { decoys.push(h); return; }
-        var key = h.locator.split(":").slice(0, 2).join(":");
+        var key = h.locator.indexOf("file:") === 0 ? "Export files" : h.locator.split(":").slice(0, 2).join(":");
         (stores[key] = stores[key] || []).push(h);
       });
       Object.keys(stores).forEach(function (k) {
-        box.appendChild(el("h3", "mono", k + "  (" + stores[k].length + ")"));
+        box.appendChild(el("h3", k === "Export files" ? null : "mono", k + "  (" + stores[k].length + ")"));
         stores[k].forEach(function (h) { box.appendChild(hitRow(h)); });
       });
       if (decoys.length) {
@@ -183,7 +312,7 @@ var Orkiestro = (function () {
         el("th", null, "Columns"), el("th", null, "Reason"), el("th", null, "By"), el("th", null, "Status"))));
       var tb = el("tbody");
       p.items.forEach(function (it) {
-        tb.appendChild(el("tr", null, null, el("td", "mono act-" + it.action, it.action), el("td", "mono", it.locator),
+        tb.appendChild(el("tr", null, null, el("td", "mono act-" + it.action, it.action), el("td", "mono", locLabel(it)),
           el("td", "mono", (it.columns || []).join(", ")), el("td", null, it.reason), el("td", null, it.added_by), el("td", null, it.status)));
       });
       tbl.appendChild(tb); box.appendChild(tbl);
@@ -227,18 +356,19 @@ var Orkiestro = (function () {
       r.residuals.forEach(function (x) { box.appendChild(el("div", "mono small", x.locator + "  " + x.matched_value)); });
       box.appendChild(el("h3", null, "Actions"));
       r.items.forEach(function (it) {
-        box.appendChild(el("div", "rep-item", null, el("span", "mono", it.action + "  " + it.locator),
+        box.appendChild(el("div", "rep-item", null, el("span", "mono", it.action + "  " + locLabel(it)),
           el("div", "small muted", it.status + ": " + it.reason)));
       });
       box.appendChild(el("h3", "decoy-title", "Decoys untouched"));
       r.decoys.forEach(function (d) {
         box.appendChild(el("div", "rep-item", null, el("span", "mono", d.locator), el("div", "small muted", (d.evidence || []).join("; "))));
       });
+      if (r.signature) box.appendChild(signaturePanel(r));
       box.appendChild(el("div", "small mono", "Total cost $" + (r.totals.cost_usd || 0).toFixed(4) + "   latency " + ((r.totals.latency_ms || 0) / 1000).toFixed(1) + " s   completed " + fmtDate(r.completed_at)));
     }
 
     refresh().then(connect);
   }
 
-  return { initIndex: initIndex, initRun: initRun };
+  return { initIndex: initIndex, initRun: initRun, _canon: canon, _parseRaw: parseRaw };
 })();

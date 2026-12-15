@@ -2,7 +2,7 @@ import psycopg
 import pytest
 
 from orkiestro import db, tools
-from conftest import TEST_URL
+from tests.backend.conftest import TEST_URL
 
 
 def reader():

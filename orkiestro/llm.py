@@ -1,6 +1,7 @@
 """Gemini wrapper: timeout, bounded retry with backoff, Pydantic validation with one repair call,
 cost accounting, and the per-run budget."""
 import random
+import threading
 import time
 
 from google import genai
@@ -9,7 +10,6 @@ from pydantic import BaseModel, ValidationError
 
 from . import config, trace
 
-TIMEOUT_S = 30
 MAX_RETRIES = 4
 _sleep = time.sleep  # patched in tests
 
@@ -22,8 +22,9 @@ class StepError(Exception):
     pass
 
 
-def cost_of(tokens_in: int, tokens_out: int) -> float:
-    return (tokens_in * config.PRICES["input"] + tokens_out * config.PRICES["output"]) / 1e6
+def cost_of(tokens_in: int, tokens_out: int, model: str | None = None) -> float:
+    pr = config.prices(model or config.model())
+    return (tokens_in * pr["input"] + tokens_out * pr["output"]) / 1e6
 
 
 def _retryable(e: Exception) -> bool:
@@ -31,6 +32,25 @@ def _retryable(e: Exception) -> bool:
         return e.code == 429 or (e.code or 0) >= 500
     name = type(e).__name__
     return isinstance(e, TimeoutError) or "Timeout" in name or "ConnectError" in name or "ReadError" in name
+
+
+def _with_timeout(fn, seconds: float):
+    """Run fn in a daemon thread and give up after `seconds` (a hung SDK call cannot block the run)."""
+    box: dict = {}
+
+    def target():
+        try:
+            box["r"] = fn()
+        except BaseException as e:  # noqa: BLE001
+            box["e"] = e
+    t = threading.Thread(target=target, daemon=True)
+    t.start()
+    t.join(seconds)
+    if t.is_alive():
+        raise TimeoutError(f"LLM call exceeded {seconds:g}s")
+    if "e" in box:
+        raise box["e"]
+    return box["r"]
 
 
 class LLM:
@@ -41,15 +61,18 @@ class LLM:
     @property
     def client(self):
         if self._client is None:
-            self._client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_S * 1000))
+            self._client = genai.Client(http_options=types.HttpOptions(timeout=int((config.llm_timeout() + 3) * 1000)))  # SDK unit is ms
         return self._client
 
     def _check_budget(self):
         if trace.run_cost(self.run_id) >= config.run_budget():
             raise BudgetExceeded(f"run budget ${config.run_budget():.2f} exceeded")
 
-    def _raw(self, contents, cfg):
+    def _call(self, contents, cfg):
         return self.client.models.generate_content(model=config.model(), contents=contents, config=cfg)
+
+    def _raw(self, contents, cfg):
+        return _with_timeout(lambda: self._call(contents, cfg), config.llm_timeout())
 
     def generate(self, agent, label, contents, cfg):
         """One logged Gemini call with retries. Returns the raw response."""
@@ -129,9 +152,9 @@ class LLM:
         for attempt in range(MAX_RETRIES + 1):
             t0 = time.time()
             try:
-                r = self.client.models.embed_content(
+                r = _with_timeout(lambda: self.client.models.embed_content(
                     model=config.embed_model(), contents=texts,
-                    config=types.EmbedContentConfig(output_dimensionality=768))
+                    config=types.EmbedContentConfig(output_dimensionality=768)), config.llm_timeout())
                 break
             except Exception as e:  # noqa: BLE001
                 if not _retryable(e) or attempt == MAX_RETRIES:
@@ -140,5 +163,5 @@ class LLM:
                 _sleep(min(2 ** attempt, 16) * (0.5 + random.random()))
         tokens = sum(len(t) for t in texts) // 4 + 1
         trace.step(self.run_id, "system", "llm", f"embed {len(texts)} text(s), ~{tokens} tokens",
-                   {}, {}, tokens, 0, tokens * config.PRICES["embed"] / 1e6, int((time.time() - t0) * 1000))
+                   {}, {}, tokens, 0, tokens * config.EMBED_PRICE / 1e6, int((time.time() - t0) * 1000))
         return [e.values for e in r.embeddings]

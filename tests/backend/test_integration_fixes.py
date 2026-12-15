@@ -1,7 +1,7 @@
 """Tests for changes made during Phase 3 integration: resolver veto, look-alike sweep, discovery stop rule."""
 from google.genai import types
 
-from conftest import FakeLLM
+from tests.backend.conftest import FakeLLM
 from orkiestro import agents, db, worker
 from orkiestro.llm import LLM
 
@@ -57,3 +57,14 @@ def test_tool_loop_stops_when_idle(sandbox, make_run, monkeypatch):
                               should_stop=lambda: "idle" if idle["n"] >= agents.IDLE_STOP else None)
     assert used == agents.IDLE_STOP
     assert q("select count(*) from orkiestro.trace_steps where run_id=%s and summary like 'discovery stopped:%%'", run)[0][0] == 1
+
+
+def test_cost_uses_model_price_table(monkeypatch):
+    import pytest
+    from orkiestro.llm import cost_of
+    assert cost_of(1_000_000, 0, "gemini-3.1-flash-lite") == pytest.approx(0.25)
+    assert cost_of(0, 1_000_000, "gemini-3.5-flash-lite") == pytest.approx(2.50)
+    monkeypatch.setenv("ORK_MODEL", "gemini-3.5-flash-lite")
+    assert cost_of(1_000_000, 0) == pytest.approx(0.30)
+    with pytest.raises(KeyError):
+        cost_of(1, 1, "unknown-model")

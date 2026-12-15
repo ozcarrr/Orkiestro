@@ -97,6 +97,8 @@ CREATE TABLE IF NOT EXISTS orkiestro.hits (
     UNIQUE (run_id, locator)
 );
 
+ALTER TABLE orkiestro.hits ADD COLUMN IF NOT EXISTS found_by text NOT NULL DEFAULT 'rules';
+
 CREATE TABLE IF NOT EXISTS orkiestro.plans (
     plan_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     run_id     uuid NOT NULL REFERENCES orkiestro.runs(run_id),
@@ -109,7 +111,7 @@ CREATE TABLE IF NOT EXISTS orkiestro.plan_items (
     plan_id         uuid NOT NULL REFERENCES orkiestro.plans(plan_id),
     hit_id          uuid REFERENCES orkiestro.hits(id),
     locator         text NOT NULL,
-    action          text NOT NULL CHECK (action IN ('delete_row', 'redact_columns', 'delete_chunk', 'retain_legal_hold')),
+    action          text NOT NULL CHECK (action IN ('delete_row', 'redact_columns', 'delete_chunk', 'retain_legal_hold', 'redact_file_line')),
     columns         text[] NOT NULL DEFAULT '{}',
     reason          text NOT NULL DEFAULT '',
     added_by        text NOT NULL CHECK (added_by IN ('llm', 'rule')),
@@ -266,6 +268,33 @@ BEGIN
   GRANT SELECT ON ALL TABLES IN SCHEMA sandbox TO ork_reader;
 END $$;
 
+-- Databases created before Phase 4 carry the old action constraint.
+ALTER TABLE orkiestro.plan_items DROP CONSTRAINT IF EXISTS plan_items_action_check;
+ALTER TABLE orkiestro.plan_items ADD CONSTRAINT plan_items_action_check
+  CHECK (action IN ('delete_row', 'redact_columns', 'delete_chunk', 'retain_legal_hold', 'redact_file_line'));
+
+-- Export files are not in Postgres: this applies the same approval and plan-hash check as
+-- apply_plan_item, marks the item done and writes the ledger entry. Python edits the file afterwards.
+CREATE OR REPLACE FUNCTION orkiestro.authorize_plan_item(p_item_id uuid) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE it orkiestro.plan_items%ROWTYPE; appr text;
+BEGIN
+  SELECT * INTO it FROM orkiestro.plan_items WHERE id = p_item_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'plan item % not found', p_item_id; END IF;
+  SELECT plan_sha256 INTO appr FROM orkiestro.approvals WHERE plan_id = it.plan_id;
+  IF appr IS NULL THEN RAISE EXCEPTION 'write blocked: plan not approved'; END IF;
+  IF orkiestro.plan_hash(it.plan_id) <> appr THEN RAISE EXCEPTION 'write blocked: plan changed after approval'; END IF;
+  IF it.action <> 'redact_file_line' OR it.locator !~ '^file:[^:]+:[0-9]+$' THEN
+    RAISE EXCEPTION 'not a file item: % %', it.action, it.locator;
+  END IF;
+  IF it.status = 'done' THEN RETURN 'already_done'; END IF;
+  UPDATE orkiestro.plan_items SET status = 'done' WHERE id = it.id;
+  INSERT INTO orkiestro.ledger (entry) VALUES (jsonb_build_object(
+    'item_id', it.id, 'plan_id', it.plan_id, 'locator', it.locator, 'action', it.action,
+    'columns', to_jsonb(it.columns), 'plan_sha256', appr));
+  RETURN 'authorized';
+END $$;
+
 -- Privileges --------------------------------------------------------------------
 REVOKE ALL ON SCHEMA orkiestro FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA orkiestro FROM PUBLIC;
@@ -276,4 +305,5 @@ REVOKE ALL ON ALL TABLES IN SCHEMA orkiestro FROM ork_reader, ork_executor;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA orkiestro FROM ork_reader, ork_executor;
 GRANT USAGE ON SCHEMA orkiestro TO ork_executor;
 GRANT EXECUTE ON FUNCTION orkiestro.apply_plan_item(uuid) TO ork_executor;
+GRANT EXECUTE ON FUNCTION orkiestro.authorize_plan_item(uuid) TO ork_executor;
 SELECT orkiestro.grant_sandbox();

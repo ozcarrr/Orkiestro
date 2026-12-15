@@ -4,7 +4,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import FakeLLM
+from tests.backend.conftest import FakeLLM
 from orkiestro import agents, db, pipeline, worker
 from orkiestro.app import app
 
@@ -151,7 +151,7 @@ def test_same_subject_waits_on_advisory_lock(sandbox, make_run):
 
 def test_api(sandbox, make_run):
     c = TestClient(app)   # no lifespan: worker is driven by the test
-    assert c.get("/healthz").json() == {"ok": True}
+    assert c.get("/healthz").json() == {"ok": True, "demo_data": "ready"}
     assert c.post("/api/requests", json={"identifiers": {"full_name": "x"}, "regime": "GDPR"}).status_code == 422
     assert c.post("/api/requests", json={"identifiers": {"email": "jane.doe@example.com", "full_name": "Jane Doe"}, "regime": "XX"}).status_code == 422
     r = c.post("/api/requests", json={"identifiers": {"email": "jane.doe@example.com", "full_name": "Jane Doe", "phone": "+1 555 0100"}, "regime": "CCPA"})

@@ -12,6 +12,9 @@ TEST_URL = ADMIN.rsplit("/", 1)[0] + "/" + TEST_DB
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["ORK_RUN_BUDGET_USD"] = "0.25"
+import tempfile  # noqa: E402
+os.environ["ORK_VAR_DIR"] = tempfile.mkdtemp(prefix="ork_test_var_")   # never the real var/
+os.environ.pop("ORK_SIGNING_KEY", None)
 
 from orkiestro import config, db, trace  # noqa: E402
 from orkiestro.llm import LLM  # noqa: E402
@@ -122,3 +125,22 @@ def make_run():
         rid, run = pipeline.create_request({"email": email, "full_name": name, "phone": "+1 555 0100"}, regime)
         return rid, run
     return _make
+
+
+@pytest.fixture
+def exports():
+    """Fresh export files for Jane (line 3 of the CSV and lines 2, 4 of the log), plus look-alikes."""
+    import shutil
+    from pathlib import Path
+    d = Path(os.environ["ORK_VAR_DIR"]) / "exports"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    (d / "marketing_export.csv").write_text("email,first_name,segment\nbob.roe@example.com,Bob,vip\njane.doe@example.com,Jane,outdoor\n"
+                                            "xjane.doe@example.com.au,Other,new\n")
+    (d / "app.log").write_text("2026-11-01T06:00:00Z INFO boot\n2026-11-01T06:01:00Z INFO login email=JANE.DOE@example.com ref=cus_000001\n"
+                               "2026-11-01T06:02:00Z INFO sync customer_ref=cus_000003\n2026-11-01T06:03:00Z INFO sync customer_ref=cus_000001\n"
+                               "2026-11-01T06:04:00Z INFO ref cus_0000011 other\n")
+    (Path(os.environ["ORK_VAR_DIR"]) / "manifests").mkdir(exist_ok=True)
+    (Path(os.environ["ORK_VAR_DIR"]) / "manifests" / "secret.json").write_text("{}")
+    yield d
+    shutil.rmtree(d, ignore_errors=True)

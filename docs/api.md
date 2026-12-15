@@ -161,3 +161,30 @@ Replays all past steps on connect, then streams new ones. Event types:
 - `ork_executor` has USAGE on schema `orkiestro` (to call `apply_plan_item`) but no table privileges.
 - Recreating `sandbox` wipes its grants; `orkiestro.grant_sandbox()` re-applies them (called by startup, pipeline and reset).
 - Tests use their own databases (`ork_test` for backend, `ork_sandbox_test` for the generator) and never touch the demo database.
+
+## 8. Phase 4 contract additions (Dec 15)
+
+### Export files
+- Discovery tools `list_files()` and `grep_files(pattern)` read only inside `$ORK_VAR_DIR/exports` (path traversal rejected; the manifests directory is never readable). `sweep_identifier` also searches the export files.
+- New plan action `redact_file_line` for `file:` locators. The line is replaced in place so line numbers stay stable:
+  - `.csv`: every field is emptied, delimiters kept (a header line is never redacted).
+  - other files: the line becomes `[redacted by orkiestro]`.
+- Files are not in Postgres, so the executor first calls `orkiestro.authorize_plan_item(item_id)` (SECURITY DEFINER, EXECUTE granted only to `ork_executor`). It applies the same approval and plan-hash check as `apply_plan_item`, marks the item, and writes the ledger entry. Only after it returns does Python edit the file. Rerunning is idempotent: an already-redacted line is skipped.
+
+### Hit provenance
+- `Hit.found_by`: `"rules"` (deterministic sweep or expansion), `"llm"` (recorded by the Discovery agent), or `"prover"` (residual re-found by the Prover).
+
+### Signed report
+- `Report.signature`: `{"alg": "ed25519", "public_key": "<base64>", "signed_sha256": "<hex of the canonical report JSON without the signature field>", "signature": "<base64>"}`.
+- Canonical JSON: `json.dumps(report_without_signature, sort_keys=True, separators=(",", ":"))`.
+- Key: env `ORK_SIGNING_KEY` (base64 raw 32-byte Ed25519 seed). If unset in demo mode, a key is generated at `$ORK_VAR_DIR/signing_key` and reused.
+- `GET /api/public-key` returns `{"alg": "ed25519", "public_key": "<base64>"}`.
+- `python -m orkiestro.verify <report.json>` exits 0 and prints `valid` if the signature checks out against the embedded key, or against `--public-key`.
+
+### LLM timeouts
+- Per-call timeout `ORK_LLM_TIMEOUT_S`, default 12. A timeout is retryable like a 429 or 5xx (logged as a `retry` step).
+
+### Eval (tester owns `evals/`)
+- `python -m evals.run --split dev|test [--seeds 101,102] [--model ...] [--limit N]` runs the full pipeline headless against database `ork_eval`. Approval is automatic and is recorded as `approved_by = "eval-harness"`. Writes `evals/results/<utc timestamp>-<split>-<model>.json`.
+- `python -m evals.baselines --split ...` runs the two deterministic baselines with the same scoring.
+- `make judge` runs both on the test split and prints the comparison table.

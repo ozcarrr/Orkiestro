@@ -1,11 +1,20 @@
-"""Run state machine: discover -> resolve -> plan -> (human approval) -> execute -> prove -> report."""
+"""Run state machine: discover -> resolve -> plan -> (human approval) -> execute -> prove -> report.
+
+Headless interface (used by the eval harness; keep it stable):
+    request_id, run_id = pipeline.create_request({"email": ..., "full_name": ..., ...}, "GDPR" | "CCPA")
+    worker.drain(llm)                     # run queued jobs in this thread; llm is an orkiestro.llm.LLM(run_id)
+    view = pipeline.run_view(run_id)      # status "awaiting_approval", view["plan"]["plan_id"]
+    pipeline.approve(plan_id, approved_by)
+    worker.drain(llm)                     # executes, proves, writes the signed report
+    view = pipeline.run_view(run_id)      # status "completed", view["report"], view["hits"] (with found_by)
+"""
 import json
 from datetime import datetime, timedelta, timezone
 
 import psycopg.rows
 from psycopg.types.json import Jsonb
 
-from . import agents, config, db, trace
+from . import agents, config, db, signing, trace
 from .llm import LLM
 
 MAX_ROUNDS = 2
@@ -105,7 +114,7 @@ def execute_stage(run_id, llm) -> None:
     residuals = agents.prover(run_id, llm, ident)
     if residuals and rnd < MAX_ROUNDS:
         for r in residuals:
-            agents.upsert_hit(run_id, r["locator"], r["matched_value"], "prover residual", rnd + 1)
+            agents.upsert_hit(run_id, r["locator"], r["matched_value"], "prover residual", rnd + 1, found_by="prover")
         trace.step(run_id, "system", "decision", f"{len(residuals)} residual(s): starting discovery round {rnd + 1}")
         with db.pool().connection() as c:
             c.execute("UPDATE orkiestro.runs SET round = round + 1 WHERE run_id = %s", (run_id,))
@@ -136,6 +145,7 @@ def write_report(run_id, residuals) -> dict:
                         "retained": count("retain_legal_hold"), "decoys_untouched": len(decoys), "residuals": len(residuals)},
             "items": items, "decoys": decoys, "residuals": residuals,
             "totals": {"cost_usd": run["cost_usd"], "latency_ms": run["latency_ms"]}}
+    body = signing.sign(json.loads(json.dumps(body, default=str)))   # sign exactly what the database will return
     with db.pool().connection() as c:
         c.execute("INSERT INTO orkiestro.reports (run_id, body) VALUES (%s,%s) ON CONFLICT (run_id) DO UPDATE SET body = EXCLUDED.body",
                   (run_id, Jsonb(body)))
@@ -161,7 +171,7 @@ def run_view(run_id) -> dict | None:
                         "approved_by": appr["approved_by"] if appr else None,
                         "approved_at": appr["approved_at"] if appr else None, "items": items}
         rep = c.execute("SELECT body FROM orkiestro.reports WHERE run_id=%s", (run_id,)).fetchone()
-        hits = c.execute("""SELECT id, store, locator, matched_value, path, verdict, confidence, evidence, decided_by
+        hits = c.execute("""SELECT id, store, locator, matched_value, path, verdict, confidence, evidence, decided_by, found_by
                             FROM orkiestro.hits WHERE run_id=%s ORDER BY created_at, locator""", (run_id,)).fetchall()
     view = {"run_id": r["run_id"], "request_id": r["request_id"], "status": r["status"], "regime": r["regime"],
             "identifiers": r["identifiers"], "received_at": r["received_at"], "due_at": r["due_at"], "round": r["round"],

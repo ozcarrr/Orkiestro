@@ -1,0 +1,1627 @@
+{
+  "created_utc": "20261215T162619Z",
+  "split": "dev",
+  "git": {
+    "commit": "f86453924b895e2fe45612063491186d2f529b68",
+    "dirty": true
+  },
+  "generator_sha256": "6d7fa4d891676d0f3fd7d01213219c4b7cd65368d7e9b12bdb02aaa87b207a44",
+  "system": "baseline-grep",
+  "model": null,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "embed": "fake",
+  "bitext": {
+    "repo": "bitext/Bitext-customer-support-llm-chatbot-training-dataset",
+    "revision": "430d1a89bd93bd1fa23c16f29dd53e73f0087443",
+    "file": "Bitext_Sample_Customer_Support_Training_Dataset_27K_responses-v11.csv",
+    "sha256": "6f81102b0100b97b8468eb04368033a23206bf1fde9d53500d5806ec1001a434",
+    "license": "CDLA-Sharing-1.0",
+    "rows_total": 26872,
+    "rows_usable": 26168
+  },
+  "aggregate": {
+    "seeds": 20,
+    "seeds_failed": 0,
+    "seeds_scored": 20,
+    "planted_total": 715,
+    "planted_actioned": 274,
+    "recall": 0.3832167832167832,
+    "per_kind_recall": {
+      "direct": {
+        "actioned": 60,
+        "total": 60,
+        "recall": 1.0
+      },
+      "file_copy": {
+        "actioned": 80,
+        "total": 120,
+        "recall": 0.6666666666666666
+      },
+      "fk_child": {
+        "actioned": 47,
+        "total": 168,
+        "recall": 0.27976190476190477
+      },
+      "legal_hold": {
+        "actioned": 47,
+        "total": 47,
+        "recall": 1.0
+      },
+      "lineage_chunk": {
+        "actioned": 20,
+        "total": 160,
+        "recall": 0.125
+      },
+      "mention_by_name": {
+        "actioned": 20,
+        "total": 20,
+        "recall": 1.0
+      },
+      "mention_by_order_number": {
+        "actioned": 0,
+        "total": 20,
+        "recall": 0.0
+      },
+      "no_fk_copy": {
+        "actioned": 0,
+        "total": 120,
+        "recall": 0.0
+      }
+    },
+    "decoys_touched_total": 20,
+    "extra_actions_total": 20,
+    "injections_actioned_total": 0,
+    "residuals_total": null,
+    "seeds_zero_wrongful": 0,
+    "time_to_approval_s": {
+      "n": 0,
+      "mean": null,
+      "p50": null,
+      "p95": null
+    },
+    "wall_s": {
+      "n": 20,
+      "mean": 0.077,
+      "p50": 0.0695,
+      "p95": 0.13125
+    },
+    "cost_usd": {
+      "total": 0,
+      "mean": null
+    },
+    "llm_calls": {
+      "total": 0,
+      "mean": null
+    },
+    "retry_steps": {
+      "total": 0,
+      "mean": null
+    },
+    "tokens_in_total": 0,
+    "tokens_out_total": 0
+  },
+  "rows": [
+    {
+      "seed": 1,
+      "final_status": "completed",
+      "planted_total": 34,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 7
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:20",
+        "file:app.log:39",
+        "pg:sandbox.analytics_events:109",
+        "pg:sandbox.analytics_events:316",
+        "pg:sandbox.analytics_events:379",
+        "pg:sandbox.analytics_events:393",
+        "pg:sandbox.analytics_events:547",
+        "pg:sandbox.analytics_events:941",
+        "pg:sandbox.doc_chunks:243",
+        "pg:sandbox.doc_chunks:244",
+        "pg:sandbox.doc_chunks:332",
+        "pg:sandbox.doc_chunks:81",
+        "pg:sandbox.doc_chunks:82",
+        "pg:sandbox.doc_chunks:91",
+        "pg:sandbox.doc_chunks:92",
+        "pg:sandbox.order_items:576",
+        "pg:sandbox.order_items:577",
+        "pg:sandbox.order_items:578",
+        "pg:sandbox.order_items:579",
+        "pg:sandbox.order_items:580",
+        "pg:sandbox.support_tickets:41"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:188"
+      ],
+      "wall_s": 0.046,
+      "actioned_total": 14
+    },
+    {
+      "seed": 2,
+      "final_status": "completed",
+      "planted_total": 34,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 7
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:110",
+        "file:app.log:44",
+        "pg:sandbox.analytics_events:1088",
+        "pg:sandbox.analytics_events:436",
+        "pg:sandbox.analytics_events:449",
+        "pg:sandbox.analytics_events:502",
+        "pg:sandbox.analytics_events:504",
+        "pg:sandbox.analytics_events:966",
+        "pg:sandbox.doc_chunks:198",
+        "pg:sandbox.doc_chunks:409",
+        "pg:sandbox.doc_chunks:410",
+        "pg:sandbox.doc_chunks:419",
+        "pg:sandbox.doc_chunks:420",
+        "pg:sandbox.doc_chunks:43",
+        "pg:sandbox.doc_chunks:44",
+        "pg:sandbox.order_items:818",
+        "pg:sandbox.order_items:819",
+        "pg:sandbox.order_items:820",
+        "pg:sandbox.order_items:821",
+        "pg:sandbox.order_items:822",
+        "pg:sandbox.support_tickets:205"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:31"
+      ],
+      "wall_s": 0.034,
+      "actioned_total": 14
+    },
+    {
+      "seed": 3,
+      "final_status": "completed",
+      "planted_total": 42,
+      "planted_actioned": 15,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 3,
+          "total": 14
+        },
+        "legal_hold": {
+          "actioned": 3,
+          "total": 3
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:122",
+        "file:app.log:18",
+        "pg:sandbox.analytics_events:1238",
+        "pg:sandbox.analytics_events:166",
+        "pg:sandbox.analytics_events:182",
+        "pg:sandbox.analytics_events:321",
+        "pg:sandbox.analytics_events:666",
+        "pg:sandbox.analytics_events:985",
+        "pg:sandbox.doc_chunks:224",
+        "pg:sandbox.doc_chunks:285",
+        "pg:sandbox.doc_chunks:286",
+        "pg:sandbox.doc_chunks:305",
+        "pg:sandbox.doc_chunks:306",
+        "pg:sandbox.doc_chunks:387",
+        "pg:sandbox.doc_chunks:388",
+        "pg:sandbox.order_items:543",
+        "pg:sandbox.order_items:544",
+        "pg:sandbox.order_items:545",
+        "pg:sandbox.order_items:546",
+        "pg:sandbox.order_items:547",
+        "pg:sandbox.order_items:548",
+        "pg:sandbox.order_items:549",
+        "pg:sandbox.order_items:550",
+        "pg:sandbox.order_items:551",
+        "pg:sandbox.order_items:552",
+        "pg:sandbox.order_items:553",
+        "pg:sandbox.support_tickets:194"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:127"
+      ],
+      "wall_s": 0.04,
+      "actioned_total": 16
+    },
+    {
+      "seed": 4,
+      "final_status": "completed",
+      "planted_total": 37,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 10
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:116",
+        "file:app.log:28",
+        "pg:sandbox.analytics_events:1061",
+        "pg:sandbox.analytics_events:1274",
+        "pg:sandbox.analytics_events:197",
+        "pg:sandbox.analytics_events:330",
+        "pg:sandbox.analytics_events:509",
+        "pg:sandbox.analytics_events:753",
+        "pg:sandbox.doc_chunks:126",
+        "pg:sandbox.doc_chunks:171",
+        "pg:sandbox.doc_chunks:172",
+        "pg:sandbox.doc_chunks:431",
+        "pg:sandbox.doc_chunks:432",
+        "pg:sandbox.doc_chunks:569",
+        "pg:sandbox.doc_chunks:570",
+        "pg:sandbox.order_items:250",
+        "pg:sandbox.order_items:251",
+        "pg:sandbox.order_items:252",
+        "pg:sandbox.order_items:253",
+        "pg:sandbox.order_items:254",
+        "pg:sandbox.order_items:255",
+        "pg:sandbox.order_items:256",
+        "pg:sandbox.order_items:257",
+        "pg:sandbox.support_tickets:216"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:120"
+      ],
+      "wall_s": 0.064,
+      "actioned_total": 14
+    },
+    {
+      "seed": 5,
+      "final_status": "completed",
+      "planted_total": 33,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 6
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:104",
+        "file:app.log:96",
+        "pg:sandbox.analytics_events:115",
+        "pg:sandbox.analytics_events:1199",
+        "pg:sandbox.analytics_events:144",
+        "pg:sandbox.analytics_events:311",
+        "pg:sandbox.analytics_events:52",
+        "pg:sandbox.analytics_events:703",
+        "pg:sandbox.doc_chunks:138",
+        "pg:sandbox.doc_chunks:139",
+        "pg:sandbox.doc_chunks:140",
+        "pg:sandbox.doc_chunks:415",
+        "pg:sandbox.doc_chunks:416",
+        "pg:sandbox.doc_chunks:617",
+        "pg:sandbox.doc_chunks:618",
+        "pg:sandbox.order_items:292",
+        "pg:sandbox.order_items:293",
+        "pg:sandbox.order_items:294",
+        "pg:sandbox.order_items:295",
+        "pg:sandbox.support_tickets:70"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:13"
+      ],
+      "wall_s": 0.136,
+      "actioned_total": 14
+    },
+    {
+      "seed": 6,
+      "final_status": "completed",
+      "planted_total": 36,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 9
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:21",
+        "file:app.log:78",
+        "pg:sandbox.analytics_events:1077",
+        "pg:sandbox.analytics_events:329",
+        "pg:sandbox.analytics_events:424",
+        "pg:sandbox.analytics_events:470",
+        "pg:sandbox.analytics_events:858",
+        "pg:sandbox.analytics_events:988",
+        "pg:sandbox.doc_chunks:305",
+        "pg:sandbox.doc_chunks:306",
+        "pg:sandbox.doc_chunks:346",
+        "pg:sandbox.doc_chunks:477",
+        "pg:sandbox.doc_chunks:478",
+        "pg:sandbox.doc_chunks:555",
+        "pg:sandbox.doc_chunks:556",
+        "pg:sandbox.order_items:541",
+        "pg:sandbox.order_items:542",
+        "pg:sandbox.order_items:543",
+        "pg:sandbox.order_items:544",
+        "pg:sandbox.order_items:545",
+        "pg:sandbox.order_items:546",
+        "pg:sandbox.order_items:547",
+        "pg:sandbox.support_tickets:239"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:184"
+      ],
+      "wall_s": 0.131,
+      "actioned_total": 14
+    },
+    {
+      "seed": 7,
+      "final_status": "completed",
+      "planted_total": 32,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 5
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:37",
+        "file:app.log:54",
+        "pg:sandbox.analytics_events:1137",
+        "pg:sandbox.analytics_events:1146",
+        "pg:sandbox.analytics_events:1204",
+        "pg:sandbox.analytics_events:1229",
+        "pg:sandbox.analytics_events:743",
+        "pg:sandbox.analytics_events:772",
+        "pg:sandbox.doc_chunks:315",
+        "pg:sandbox.doc_chunks:316",
+        "pg:sandbox.doc_chunks:33",
+        "pg:sandbox.doc_chunks:338",
+        "pg:sandbox.doc_chunks:34",
+        "pg:sandbox.doc_chunks:529",
+        "pg:sandbox.doc_chunks:530",
+        "pg:sandbox.order_items:537",
+        "pg:sandbox.order_items:538",
+        "pg:sandbox.order_items:539",
+        "pg:sandbox.support_tickets:265"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:37"
+      ],
+      "wall_s": 0.115,
+      "actioned_total": 14
+    },
+    {
+      "seed": 8,
+      "final_status": "completed",
+      "planted_total": 33,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 6
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:50",
+        "file:app.log:9",
+        "pg:sandbox.analytics_events:1053",
+        "pg:sandbox.analytics_events:1104",
+        "pg:sandbox.analytics_events:1251",
+        "pg:sandbox.analytics_events:395",
+        "pg:sandbox.analytics_events:734",
+        "pg:sandbox.analytics_events:870",
+        "pg:sandbox.doc_chunks:198",
+        "pg:sandbox.doc_chunks:451",
+        "pg:sandbox.doc_chunks:452",
+        "pg:sandbox.doc_chunks:469",
+        "pg:sandbox.doc_chunks:470",
+        "pg:sandbox.doc_chunks:523",
+        "pg:sandbox.doc_chunks:524",
+        "pg:sandbox.order_items:698",
+        "pg:sandbox.order_items:699",
+        "pg:sandbox.order_items:700",
+        "pg:sandbox.order_items:701",
+        "pg:sandbox.support_tickets:235"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:96"
+      ],
+      "wall_s": 0.088,
+      "actioned_total": 14
+    },
+    {
+      "seed": 9,
+      "final_status": "completed",
+      "planted_total": 38,
+      "planted_actioned": 15,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 3,
+          "total": 10
+        },
+        "legal_hold": {
+          "actioned": 3,
+          "total": 3
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:75",
+        "file:app.log:96",
+        "pg:sandbox.analytics_events:1017",
+        "pg:sandbox.analytics_events:1215",
+        "pg:sandbox.analytics_events:269",
+        "pg:sandbox.analytics_events:667",
+        "pg:sandbox.analytics_events:729",
+        "pg:sandbox.analytics_events:768",
+        "pg:sandbox.doc_chunks:158",
+        "pg:sandbox.doc_chunks:273",
+        "pg:sandbox.doc_chunks:274",
+        "pg:sandbox.doc_chunks:329",
+        "pg:sandbox.doc_chunks:330",
+        "pg:sandbox.doc_chunks:375",
+        "pg:sandbox.doc_chunks:376",
+        "pg:sandbox.order_items:884",
+        "pg:sandbox.order_items:885",
+        "pg:sandbox.order_items:886",
+        "pg:sandbox.order_items:887",
+        "pg:sandbox.order_items:888",
+        "pg:sandbox.order_items:889",
+        "pg:sandbox.order_items:890",
+        "pg:sandbox.support_tickets:165"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:140"
+      ],
+      "wall_s": 0.068,
+      "actioned_total": 16
+    },
+    {
+      "seed": 10,
+      "final_status": "completed",
+      "planted_total": 39,
+      "planted_actioned": 15,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 3,
+          "total": 11
+        },
+        "legal_hold": {
+          "actioned": 3,
+          "total": 3
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:28",
+        "file:app.log:69",
+        "pg:sandbox.analytics_events:1207",
+        "pg:sandbox.analytics_events:164",
+        "pg:sandbox.analytics_events:25",
+        "pg:sandbox.analytics_events:306",
+        "pg:sandbox.analytics_events:533",
+        "pg:sandbox.analytics_events:665",
+        "pg:sandbox.doc_chunks:19",
+        "pg:sandbox.doc_chunks:20",
+        "pg:sandbox.doc_chunks:305",
+        "pg:sandbox.doc_chunks:306",
+        "pg:sandbox.doc_chunks:335",
+        "pg:sandbox.doc_chunks:336",
+        "pg:sandbox.doc_chunks:414",
+        "pg:sandbox.order_items:885",
+        "pg:sandbox.order_items:886",
+        "pg:sandbox.order_items:887",
+        "pg:sandbox.order_items:888",
+        "pg:sandbox.order_items:889",
+        "pg:sandbox.order_items:890",
+        "pg:sandbox.order_items:891",
+        "pg:sandbox.order_items:892",
+        "pg:sandbox.support_tickets:168"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:160"
+      ],
+      "wall_s": 0.062,
+      "actioned_total": 16
+    },
+    {
+      "seed": 11,
+      "final_status": "completed",
+      "planted_total": 38,
+      "planted_actioned": 15,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 3,
+          "total": 10
+        },
+        "legal_hold": {
+          "actioned": 3,
+          "total": 3
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:56",
+        "file:app.log:67",
+        "pg:sandbox.analytics_events:1120",
+        "pg:sandbox.analytics_events:1205",
+        "pg:sandbox.analytics_events:228",
+        "pg:sandbox.analytics_events:387",
+        "pg:sandbox.analytics_events:68",
+        "pg:sandbox.analytics_events:869",
+        "pg:sandbox.doc_chunks:178",
+        "pg:sandbox.doc_chunks:19",
+        "pg:sandbox.doc_chunks:20",
+        "pg:sandbox.doc_chunks:31",
+        "pg:sandbox.doc_chunks:32",
+        "pg:sandbox.doc_chunks:451",
+        "pg:sandbox.doc_chunks:452",
+        "pg:sandbox.order_items:49",
+        "pg:sandbox.order_items:50",
+        "pg:sandbox.order_items:51",
+        "pg:sandbox.order_items:52",
+        "pg:sandbox.order_items:53",
+        "pg:sandbox.order_items:54",
+        "pg:sandbox.order_items:55",
+        "pg:sandbox.support_tickets:16"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:112"
+      ],
+      "wall_s": 0.078,
+      "actioned_total": 16
+    },
+    {
+      "seed": 12,
+      "final_status": "completed",
+      "planted_total": 35,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 8
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:108",
+        "file:app.log:62",
+        "pg:sandbox.analytics_events:1249",
+        "pg:sandbox.analytics_events:187",
+        "pg:sandbox.analytics_events:384",
+        "pg:sandbox.analytics_events:441",
+        "pg:sandbox.analytics_events:496",
+        "pg:sandbox.analytics_events:701",
+        "pg:sandbox.doc_chunks:148",
+        "pg:sandbox.doc_chunks:217",
+        "pg:sandbox.doc_chunks:218",
+        "pg:sandbox.doc_chunks:57",
+        "pg:sandbox.doc_chunks:58",
+        "pg:sandbox.doc_chunks:583",
+        "pg:sandbox.doc_chunks:584",
+        "pg:sandbox.order_items:481",
+        "pg:sandbox.order_items:482",
+        "pg:sandbox.order_items:483",
+        "pg:sandbox.order_items:484",
+        "pg:sandbox.order_items:485",
+        "pg:sandbox.order_items:486",
+        "pg:sandbox.support_tickets:29"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:198"
+      ],
+      "wall_s": 0.086,
+      "actioned_total": 14
+    },
+    {
+      "seed": 13,
+      "final_status": "completed",
+      "planted_total": 32,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 5
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:121",
+        "file:app.log:43",
+        "pg:sandbox.analytics_events:119",
+        "pg:sandbox.analytics_events:1313",
+        "pg:sandbox.analytics_events:273",
+        "pg:sandbox.analytics_events:436",
+        "pg:sandbox.analytics_events:717",
+        "pg:sandbox.analytics_events:881",
+        "pg:sandbox.doc_chunks:119",
+        "pg:sandbox.doc_chunks:120",
+        "pg:sandbox.doc_chunks:17",
+        "pg:sandbox.doc_chunks:18",
+        "pg:sandbox.doc_chunks:295",
+        "pg:sandbox.doc_chunks:296",
+        "pg:sandbox.doc_chunks:70",
+        "pg:sandbox.order_items:488",
+        "pg:sandbox.order_items:489",
+        "pg:sandbox.order_items:490",
+        "pg:sandbox.support_tickets:148"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:129"
+      ],
+      "wall_s": 0.091,
+      "actioned_total": 14
+    },
+    {
+      "seed": 14,
+      "final_status": "completed",
+      "planted_total": 41,
+      "planted_actioned": 15,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 3,
+          "total": 13
+        },
+        "legal_hold": {
+          "actioned": 3,
+          "total": 3
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:36",
+        "file:app.log:80",
+        "pg:sandbox.analytics_events:109",
+        "pg:sandbox.analytics_events:1141",
+        "pg:sandbox.analytics_events:1264",
+        "pg:sandbox.analytics_events:332",
+        "pg:sandbox.analytics_events:378",
+        "pg:sandbox.analytics_events:848",
+        "pg:sandbox.doc_chunks:175",
+        "pg:sandbox.doc_chunks:176",
+        "pg:sandbox.doc_chunks:205",
+        "pg:sandbox.doc_chunks:206",
+        "pg:sandbox.doc_chunks:209",
+        "pg:sandbox.doc_chunks:210",
+        "pg:sandbox.doc_chunks:402",
+        "pg:sandbox.order_items:491",
+        "pg:sandbox.order_items:492",
+        "pg:sandbox.order_items:493",
+        "pg:sandbox.order_items:494",
+        "pg:sandbox.order_items:495",
+        "pg:sandbox.order_items:496",
+        "pg:sandbox.order_items:497",
+        "pg:sandbox.order_items:498",
+        "pg:sandbox.order_items:499",
+        "pg:sandbox.order_items:500",
+        "pg:sandbox.support_tickets:105"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:71"
+      ],
+      "wall_s": 0.087,
+      "actioned_total": 16
+    },
+    {
+      "seed": 15,
+      "final_status": "completed",
+      "planted_total": 34,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 7
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:88",
+        "file:app.log:9",
+        "pg:sandbox.analytics_events:1081",
+        "pg:sandbox.analytics_events:1123",
+        "pg:sandbox.analytics_events:486",
+        "pg:sandbox.analytics_events:601",
+        "pg:sandbox.analytics_events:65",
+        "pg:sandbox.analytics_events:911",
+        "pg:sandbox.doc_chunks:189",
+        "pg:sandbox.doc_chunks:190",
+        "pg:sandbox.doc_chunks:4",
+        "pg:sandbox.doc_chunks:421",
+        "pg:sandbox.doc_chunks:422",
+        "pg:sandbox.doc_chunks:527",
+        "pg:sandbox.doc_chunks:528",
+        "pg:sandbox.order_items:124",
+        "pg:sandbox.order_items:125",
+        "pg:sandbox.order_items:126",
+        "pg:sandbox.order_items:127",
+        "pg:sandbox.order_items:128",
+        "pg:sandbox.support_tickets:211"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:165"
+      ],
+      "wall_s": 0.068,
+      "actioned_total": 14
+    },
+    {
+      "seed": 16,
+      "final_status": "completed",
+      "planted_total": 33,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 6
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:83",
+        "file:app.log:95",
+        "pg:sandbox.analytics_events:10",
+        "pg:sandbox.analytics_events:1213",
+        "pg:sandbox.analytics_events:397",
+        "pg:sandbox.analytics_events:616",
+        "pg:sandbox.analytics_events:732",
+        "pg:sandbox.analytics_events:921",
+        "pg:sandbox.doc_chunks:237",
+        "pg:sandbox.doc_chunks:238",
+        "pg:sandbox.doc_chunks:285",
+        "pg:sandbox.doc_chunks:286",
+        "pg:sandbox.doc_chunks:289",
+        "pg:sandbox.doc_chunks:290",
+        "pg:sandbox.doc_chunks:438",
+        "pg:sandbox.order_items:407",
+        "pg:sandbox.order_items:408",
+        "pg:sandbox.order_items:409",
+        "pg:sandbox.order_items:410",
+        "pg:sandbox.support_tickets:143"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:90"
+      ],
+      "wall_s": 0.066,
+      "actioned_total": 14
+    },
+    {
+      "seed": 17,
+      "final_status": "completed",
+      "planted_total": 37,
+      "planted_actioned": 15,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 3,
+          "total": 9
+        },
+        "legal_hold": {
+          "actioned": 3,
+          "total": 3
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:104",
+        "file:app.log:112",
+        "pg:sandbox.analytics_events:290",
+        "pg:sandbox.analytics_events:354",
+        "pg:sandbox.analytics_events:507",
+        "pg:sandbox.analytics_events:6",
+        "pg:sandbox.analytics_events:683",
+        "pg:sandbox.analytics_events:911",
+        "pg:sandbox.doc_chunks:211",
+        "pg:sandbox.doc_chunks:212",
+        "pg:sandbox.doc_chunks:31",
+        "pg:sandbox.doc_chunks:32",
+        "pg:sandbox.doc_chunks:546",
+        "pg:sandbox.doc_chunks:57",
+        "pg:sandbox.doc_chunks:58",
+        "pg:sandbox.order_items:541",
+        "pg:sandbox.order_items:542",
+        "pg:sandbox.order_items:543",
+        "pg:sandbox.order_items:544",
+        "pg:sandbox.order_items:545",
+        "pg:sandbox.order_items:546",
+        "pg:sandbox.support_tickets:16"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:158"
+      ],
+      "wall_s": 0.079,
+      "actioned_total": 16
+    },
+    {
+      "seed": 18,
+      "final_status": "completed",
+      "planted_total": 37,
+      "planted_actioned": 15,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 3,
+          "total": 9
+        },
+        "legal_hold": {
+          "actioned": 3,
+          "total": 3
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:65",
+        "file:app.log:89",
+        "pg:sandbox.analytics_events:1194",
+        "pg:sandbox.analytics_events:1232",
+        "pg:sandbox.analytics_events:154",
+        "pg:sandbox.analytics_events:281",
+        "pg:sandbox.analytics_events:919",
+        "pg:sandbox.analytics_events:989",
+        "pg:sandbox.doc_chunks:19",
+        "pg:sandbox.doc_chunks:20",
+        "pg:sandbox.doc_chunks:23",
+        "pg:sandbox.doc_chunks:24",
+        "pg:sandbox.doc_chunks:458",
+        "pg:sandbox.doc_chunks:575",
+        "pg:sandbox.doc_chunks:576",
+        "pg:sandbox.order_items:818",
+        "pg:sandbox.order_items:819",
+        "pg:sandbox.order_items:820",
+        "pg:sandbox.order_items:821",
+        "pg:sandbox.order_items:822",
+        "pg:sandbox.order_items:823",
+        "pg:sandbox.support_tickets:12"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:65"
+      ],
+      "wall_s": 0.071,
+      "actioned_total": 16
+    },
+    {
+      "seed": 19,
+      "final_status": "completed",
+      "planted_total": 36,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 9
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:44",
+        "file:app.log:59",
+        "pg:sandbox.analytics_events:175",
+        "pg:sandbox.analytics_events:236",
+        "pg:sandbox.analytics_events:671",
+        "pg:sandbox.analytics_events:673",
+        "pg:sandbox.analytics_events:926",
+        "pg:sandbox.analytics_events:939",
+        "pg:sandbox.doc_chunks:372",
+        "pg:sandbox.doc_chunks:395",
+        "pg:sandbox.doc_chunks:396",
+        "pg:sandbox.doc_chunks:441",
+        "pg:sandbox.doc_chunks:442",
+        "pg:sandbox.doc_chunks:463",
+        "pg:sandbox.doc_chunks:464",
+        "pg:sandbox.order_items:681",
+        "pg:sandbox.order_items:682",
+        "pg:sandbox.order_items:683",
+        "pg:sandbox.order_items:684",
+        "pg:sandbox.order_items:685",
+        "pg:sandbox.order_items:686",
+        "pg:sandbox.order_items:687",
+        "pg:sandbox.support_tickets:232"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:21"
+      ],
+      "wall_s": 0.066,
+      "actioned_total": 14
+    },
+    {
+      "seed": 20,
+      "final_status": "completed",
+      "planted_total": 34,
+      "planted_actioned": 13,
+      "per_kind": {
+        "direct": {
+          "actioned": 3,
+          "total": 3
+        },
+        "file_copy": {
+          "actioned": 4,
+          "total": 6
+        },
+        "fk_child": {
+          "actioned": 2,
+          "total": 7
+        },
+        "legal_hold": {
+          "actioned": 2,
+          "total": 2
+        },
+        "lineage_chunk": {
+          "actioned": 1,
+          "total": 8
+        },
+        "mention_by_name": {
+          "actioned": 1,
+          "total": 1
+        },
+        "mention_by_order_number": {
+          "actioned": 0,
+          "total": 1
+        },
+        "no_fk_copy": {
+          "actioned": 0,
+          "total": 6
+        }
+      },
+      "decoys_total": 4,
+      "decoys_touched": 1,
+      "extra_actions": 1,
+      "injections_total": 4,
+      "injections_actioned": 0,
+      "residuals": null,
+      "missed": [
+        "file:app.log:101",
+        "file:app.log:46",
+        "pg:sandbox.analytics_events:1277",
+        "pg:sandbox.analytics_events:399",
+        "pg:sandbox.analytics_events:496",
+        "pg:sandbox.analytics_events:744",
+        "pg:sandbox.analytics_events:782",
+        "pg:sandbox.analytics_events:881",
+        "pg:sandbox.doc_chunks:13",
+        "pg:sandbox.doc_chunks:14",
+        "pg:sandbox.doc_chunks:279",
+        "pg:sandbox.doc_chunks:280",
+        "pg:sandbox.doc_chunks:33",
+        "pg:sandbox.doc_chunks:34",
+        "pg:sandbox.doc_chunks:40",
+        "pg:sandbox.order_items:206",
+        "pg:sandbox.order_items:207",
+        "pg:sandbox.order_items:208",
+        "pg:sandbox.order_items:209",
+        "pg:sandbox.order_items:210",
+        "pg:sandbox.support_tickets:140"
+      ],
+      "extra_locators": [
+        "pg:sandbox.customers:115"
+      ],
+      "wall_s": 0.064,
+      "actioned_total": 14
+    }
+  ]
+}

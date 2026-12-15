@@ -55,3 +55,15 @@ table.grid { width:100%; border-collapse:collapse; }
 .big-banner { font-size:16px; text-align:center; padding:12px; }
 .act-delete_row,.act-delete_chunk { color:var(--red); } .act-retain_legal_hold { color:var(--amber); } .act-redact_columns { color:var(--blue); }
 .rep-item { padding:3px 0; border-bottom:1px solid var(--line); }
+
+.b-veto { background:#7f1d1d; color:#fff; }
+.prov { font-size:10px; font-weight:700; text-transform:uppercase; padding:1px 6px; border-radius:3px; background:#e5e7eb; }
+.p-rules { background:#dbeafe; color:#1e3a8a; } .p-llm { background:#ede9fe; color:#4c1d95; } .p-prover { background:#ffedd5; color:#7c2d12; }
+.prov-sum { font-weight:600; margin:2px 0 6px; }
+.sigpanel { border:1px solid var(--line); border-radius:3px; padding:4px 10px 8px; margin:8px 0; background:#f8fafc; }
+.sigpanel .wrap { word-break:break-all; font-size:11px; }
+.sig-result { font-weight:700; margin:4px 0; } .sig-result.ok { color:#14532d; } .sig-result.bad { color:var(--red); }
+#plan table.grid { table-layout:fixed; font-size:11px; }
+#plan .grid td, #plan .grid th { word-break:break-word; overflow-wrap:anywhere; padding:3px 4px; }
+#plan .grid th:nth-child(1) { width:23%; } #plan .grid th:nth-child(2) { width:24%; } #plan .grid th:nth-child(3) { width:12%; }
+#plan .grid th:nth-child(5) { width:7%; } #plan .grid th:nth-child(6) { width:12%; }

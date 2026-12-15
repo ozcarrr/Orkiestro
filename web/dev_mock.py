@@ -2,10 +2,13 @@
 import asyncio
 import hashlib
 import json
+import base64
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,9 +24,22 @@ NOW = datetime.now(timezone.utc).replace(microsecond=0)
 iso = lambda d: d.isoformat().replace("+00:00", "Z")
 
 
-def H(n, locator, value, path, verdict, conf, evidence, by):
-    return {"id": f"hit-{n}", "store": "postgres", "locator": locator, "matched_value": value, "path": path,
-            "verdict": verdict, "confidence": conf, "evidence": evidence, "decided_by": by}
+KEY = Ed25519PrivateKey.generate()
+PUBKEY_B64 = base64.b64encode(KEY.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)).decode()
+
+
+def sign_report(report):
+    canon = json.dumps(report, sort_keys=True, separators=(",", ":")).encode()
+    return dict(report, signature={"alg": "ed25519", "public_key": PUBKEY_B64,
+                                   "signed_sha256": hashlib.sha256(canon).hexdigest(),
+                                   "signature": base64.b64encode(KEY.sign(canon)).decode()})
+
+
+def H(n, locator, value, path, verdict, conf, evidence, by, found=None):
+    store = "files" if locator.startswith("file:") else "postgres"
+    return {"id": f"hit-{n}", "store": store, "locator": locator, "matched_value": value, "path": path,
+            "verdict": verdict, "confidence": conf, "evidence": evidence, "decided_by": by,
+            "found_by": found or ("llm" if by == "llm" else "rules")}
 
 
 HITS = [
@@ -35,7 +51,10 @@ HITS = [
     H(6, "pg:sandbox.doc_chunks:88", "ticket 44 excerpt", "lineage:source_ticket_id", "match", 0.95, ["source_ticket_id = 44"], "rules"),
     H(7, "pg:sandbox.doc_chunks:91", "refund thread summary", "semantic:0.83", "uncertain", 0.62, ["semantic neighbour of chunk 88", "no identifier present"], "llm"),
     H(8, "pg:sandbox.customers:18", "jane.doe@other.org", "direct", "decoy", 0.93, ["same name, different email", "different phone and address"], "llm"),
-    H(9, "pg:sandbox.customers:19", "janet.doe@example.com", "direct", "decoy", 0.97, ["name is Janet, not Jane", "different email"], "llm"),
+    H(9, "pg:sandbox.customers:19", "janet.doe@example.com", "direct", "decoy", 0.97, ["name is Janet D\u00f6e, not Jane", "different email"], "llm"),
+    H(10, "file:app.log:40", "jane.doe@example.com", "direct", "match", 1.0, ["exact email in log line"], "rules"),
+    H(11, "file:marketing_export.csv:213", "jane.doe@example.com", "direct", "match", 1.0, ["exact email in csv row"], "rules"),
+    H(12, "file:app.log:77", "Jane D. (order ORD-10421)", "order_number ORD-10421", "match", 0.88, ["log line cites subject's order"], "llm"),
 ]
 HITS[6]["verdict"] = "match"  # resolver settles the uncertain hit later; shown uncertain until then
 HITS[6].update(confidence=0.81, evidence=["semantic neighbour of chunk 88", "text quotes subject's refund request"])
@@ -48,6 +67,9 @@ PLAN_ITEMS = [
     ("redact_columns", "pg:sandbox.support_tickets:44", ["body", "contact_email"], "ticket has other content worth keeping", "llm"),
     ("delete_chunk", "pg:sandbox.doc_chunks:88", [], "derived embedding chunk of ticket 44", "rule"),
     ("delete_chunk", "pg:sandbox.doc_chunks:91", [], "semantic copy of refund thread", "llm"),
+    ("redact_file_line", "file:app.log:40", [], "log line contains subject email", "rule"),
+    ("redact_file_line", "file:marketing_export.csv:213", [], "export row of subject", "rule"),
+    ("redact_file_line", "file:app.log:77", [], "log line cites subject's order", "llm"),
 ]
 
 
@@ -74,6 +96,7 @@ SCRIPT = [
     ("planning", S("planner", "llm", "Draft deletion plan from 7 matches", {"matches": 7}, {"items": 7}, 1800, 620, 0.0011, 1500)),
     ("planning", S("planner", "decision", "invoices:9 under legal hold: retain instead of delete", {}, {"action": "retain_legal_hold"})),
     ("planning", S("executor", "guardrail", "write blocked: plan not approved", {"sql": "DELETE FROM sandbox.customers WHERE id = 17"}, {"blocked": True, "reason": "plan not approved"})),
+    ("planning", S("critic", "guardrail", "veto: plan item deletes decoy customers:18 (different person)", {"locator": "pg:sandbox.customers:18"}, {"vetoed": True})),
     ("awaiting_approval", S("system", "decision", "Plan ready; waiting for human approval")),
     ("gate", S("system", "decision", "Plan approved; executing")),
     ("executing", S("executor", "tool", "delete_row pg:sandbox.customers:17 -> 1 row", {"locator": "pg:sandbox.customers:17"}, {"rows": 1}, lat=14)),
@@ -82,6 +105,7 @@ SCRIPT = [
     ("executing", S("executor", "tool", "delete_row pg:sandbox.analytics_events:301 -> 1 row", {}, {"rows": 1}, lat=11)),
     ("executing", S("executor", "tool", "redact_columns pg:sandbox.support_tickets:44 [body, contact_email]", {}, {"rows": 1}, lat=16)),
     ("executing", S("executor", "tool", "delete_chunk pg:sandbox.doc_chunks:88, 91 -> 2 rows", {}, {"rows": 2}, lat=18)),
+    ("executing", S("executor", "tool", "redact_file_line app.log:40, app.log:77, marketing_export.csv:213", {}, {"lines": 3}, lat=9)),
     ("proving", S("prover", "tool", "Re-scan all stores for email, phone, hash, order number", {}, {"scanned": 9}, lat=310)),
     ("proving", S("prover", "decision", "0 residual copies found on re-scan", {}, {"residuals": 0})),
     ("completed", S("system", "decision", "Run completed")),
@@ -149,11 +173,11 @@ class Run:
                               for i, (act, loc, cols, why, by) in enumerate(PLAN_ITEMS, 1)]}
         report = None
         if done:
-            report = {"run_id": self.id, "completed_at": iso(NOW + timedelta(seconds=14)),
-                      "summary": {"actioned": 7, "deleted": 5, "redacted": 1, "retained": 1, "decoys_untouched": 2, "residuals": 0},
+            report = sign_report({"run_id": self.id, "completed_at": iso(NOW + timedelta(seconds=14)),
+                      "summary": {"actioned": 10, "deleted": 5, "redacted": 4, "retained": 1, "decoys_untouched": 2, "residuals": 0},
                       "items": [{"locator": loc, "action": act, "status": "done", "reason": why} for act, loc, _, why, _ in PLAN_ITEMS],
                       "decoys": [{"locator": h["locator"], "evidence": h["evidence"]} for h in HITS if h["verdict"] == "decoy"],
-                      "residuals": [], "totals": {"cost_usd": 0.0031, "latency_ms": 14200}}
+                      "residuals": [], "totals": {"cost_usd": 0.013281, "latency_ms": 14200, "floor_usd": 1e-05, "zero": 0.0}})
         t = {"tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "latency_ms": 0, "llm_calls": 0, "tool_calls": 0}
         for s in steps:
             t["tokens_in"] += s["tokens_in"]; t["tokens_out"] += s["tokens_out"]
@@ -186,6 +210,11 @@ def err(msg, code=400):
 @app.get("/healthz")
 def healthz():
     return {"ok": True}
+
+
+@app.get("/api/public-key")
+def public_key():
+    return {"alg": "ed25519", "public_key": PUBKEY_B64}
 
 
 @app.get("/")

@@ -5,7 +5,7 @@ import psycopg
 import psycopg.rows
 from psycopg import sql
 
-from . import db
+from . import db, files
 
 ROW_CAP = 200
 TEXT_TYPES = ("text", "character varying")
@@ -92,6 +92,7 @@ def sweep_identifier(value: str) -> dict:
                 for pk, snip in c.execute(q, (_like(value),)).fetchall():
                     matches.append({"locator": f"pg:sandbox.{t}:{pk}", "column": col, "snippet": snip})
         c.rollback()
+    matches += files.grep(value)["matches"]
     return {"count": len(matches), "matches": matches}
 
 
@@ -117,6 +118,9 @@ def query(q: str, params=()) -> list[tuple]:
 
 
 def fetch_row(locator: str) -> dict | None:
+    if locator.startswith("file:"):
+        line = files.read_line(locator)
+        return None if line is None else {"line": line}
     m = re.fullmatch(r"pg:sandbox\.([a-z_]+):(\d+)", locator)
     if not m or m.group(1) not in tables():
         return None
@@ -136,6 +140,9 @@ def decls() -> list[dict]:
         {"name": "run_select", "description": "Run one read-only SELECT/WITH statement on schema sandbox (5 s timeout, max 200 rows).", "parameters": s(sql="STRING")},
         {"name": "sweep_identifier", "description": "Case-insensitive search for a value in every text column of every sandbox table.", "parameters": s(value="STRING")},
         {"name": "vector_search", "description": "Semantic search over doc_chunks; returns the top k chunks with cosine similarity.", "parameters": s(query="STRING", k="INTEGER")},
-        {"name": "record_hit", "description": "Record a row that holds the data subject's data. Locator format pg:sandbox.<table>:<id>.",
+        {"name": "list_files", "description": "List the export files (CSV exports, logs) that may hold the subject's data.", "parameters": {"type": "OBJECT", "properties": {}}},
+        {"name": "grep_files", "description": "Case-insensitive literal search in the export files. Optional path limits it to one file. Returns file:<path>:<line> locators.",
+         "parameters": {"type": "OBJECT", "properties": {"pattern": {"type": "STRING"}, "path": {"type": "STRING"}}, "required": ["pattern"]}},
+        {"name": "record_hit", "description": "Record a row or file line that holds the data subject's data. Locator format pg:sandbox.<table>:<id> or file:<path>:<line>.",
          "parameters": s(locator="STRING", matched_value="STRING", how_found="STRING")},
     ]
